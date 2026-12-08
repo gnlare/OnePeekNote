@@ -1,0 +1,5 @@
+#include "resource.h"
+
+IDI_APP_ICON  ICON "1pn_app.ico"
+IDI_FILE_ICON ICON "1pn_file.ico"
+
