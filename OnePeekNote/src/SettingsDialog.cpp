@@ -117,17 +117,17 @@ void SettingsDialog::OnCreateControls() {
     SendMessageW(m_radThemeDark,   BM_SETCHECK, m_working.theme == AppTheme::Dark   ? BST_CHECKED : BST_UNCHECKED, 0);
 
     m_lblSectionOther = label(L"기타", 184);
-    m_chkLineNumbers = check(L"문단 번호 표시", IDC_SET_CHK_LINENUM, 220, 160);
+    m_chkLineNumbers = check(L"줄 번호 표시", IDC_SET_CHK_LINENUM, 220, 160);
     m_chkSaveSession = check(L"현재 세션 저장", IDC_SET_CHK_SAVESESSION, 248, 160);
 
     // --- 사이드 패널 ---
     m_lblSectionBookmark = label(L"책갈피", 20);
-    m_chkBmLineNum   = check(L"문단 번호 표시",  IDC_SET_CHK_BM_LINENUM,   54, 180);
+    m_chkBmLineNum   = check(L"줄 번호 표시",  IDC_SET_CHK_BM_LINENUM,   54, 180);
     m_chkBmHighlight = check(L"현재 위치 강조",  IDC_SET_CHK_BM_HIGHLIGHT, 82, 180);
     {   // 두 번째 섹션 제목은 y 가 달라서 직접 만든다
         m_lblSectionMemo = AddChild(L"STATIC", L"메모", 0, Sc(152), Sc(128), Sc(440), Sc(20), 0, FontBold());
     }
-    m_chkMemoLineNum    = check(L"문단 번호 표시",     IDC_SET_CHK_MEMO_LINENUM,    162, 180);
+    m_chkMemoLineNum    = check(L"줄 번호 표시",     IDC_SET_CHK_MEMO_LINENUM,    162, 180);
     m_chkMemoSyncScroll = check(L"본문과 함께 스크롤", IDC_SET_CHK_MEMO_SYNCSCROLL, 190, 200);
     m_chkMemoHighlight  = check(L"본문의 메모 강조",   IDC_SET_CHK_MEMO_HIGHLIGHT,  218, 200);
 

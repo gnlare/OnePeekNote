@@ -30,15 +30,19 @@ public:
     ~Anchor() { Reset(); }
     void Reset() { if (m_r) { m_r->Release(); m_r = nullptr; } }
     bool Valid() const { return m_r != nullptr; }
-    bool Attach(ITextDocument* doc, long cp) {
+    bool Attach(ITextDocument* doc, long cp, long endCp = -1) {
         if (!doc) return false;
+        if (endCp < cp) endCp = cp;
         ITextRange* r = nullptr;
-        if (FAILED(doc->Range(cp, cp, &r)) || !r) return false;
+        if (FAILED(doc->Range(cp, endCp, &r)) || !r) return false;
         Reset();
         m_r = r;
         return true;
     }
     bool GetPos(long& cp) const { return m_r && SUCCEEDED(m_r->GetStart(&cp)); }
+    bool GetRange(long& startCp, long& endCp) const {
+        return m_r && SUCCEEDED(m_r->GetStart(&startCp)) && SUCCEEDED(m_r->GetEnd(&endCp));
+    }
     void SetPos(long cp) { if (m_r) m_r->SetRange(cp, cp); }
 private:
     ITextRange* m_r = nullptr;
@@ -53,17 +57,17 @@ struct TocEntry {
     bool expanded = false;
     std::vector<std::wstring> previewLines;
     Anchor anchor;
-    int legacyLine = -1;   // v4 이하 파일의 "화면 줄 번호" (에디터 생성 시 1회 변환)
 };
 
 struct MemoEntry {
     long cp = 0;
+    long wordCp = 0;
     long paraNum = 1;
     std::wstring word;
     std::wstring content;
     bool expanded = true;
     Anchor anchor;
-    int legacyLine = -1;
+    Anchor wordAnchor;
 };
 
 struct RefTabData {

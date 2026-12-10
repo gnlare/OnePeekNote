@@ -195,7 +195,7 @@ void MainWindow::DoAutoSave() {
 // 저장 / 저장 안 함 / 취소. 닫아도 되면 true.
 bool MainWindow::ConfirmCloseDoc(int index) {
     if (index < 0 || index >= (int)m_docs.size()) return true;
-    std::wstring msg = L"'" + m_docs[index].displayName + L"' 문서에 저장하지 않은 변경사항이 있습니다.\n저장하시겠습니까?";
+    std::wstring msg = L"'" + m_docs[index].displayName + L"'에 저장하지 않은 변경사항이 있습니다.\n저장하시겠습니까?";
     int ans = ShowFlatMessageBox(m_hwnd, msg.c_str(), L"저장 확인", MB_ICONWARNING | MB_YESNOCANCEL);
     if (ans == IDCANCEL) return false;
     if (ans == IDYES) return SaveDocAt(index, false);

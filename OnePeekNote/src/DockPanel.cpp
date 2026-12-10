@@ -18,7 +18,7 @@ bool DockPanel::Create(HWND hMainOwner, HINSTANCE hInst, const std::wstring& tit
     wc.style = CS_HREDRAW | CS_VREDRAW;
     RegisterClassExW(&wc);
 
-    m_font = CreateFontW(-Sc(13), 0, 0, 0, FW_SEMIBOLD, FALSE, FALSE, FALSE,
+    m_font = CreateFontW(-Sc(13), 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE,
         DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY,
         DEFAULT_PITCH | FF_SWISS, L"맑은 고딕");
 

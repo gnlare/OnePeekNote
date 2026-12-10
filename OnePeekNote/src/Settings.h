@@ -44,17 +44,17 @@ struct AppSettings {
     int defaultFontSize = 11;
     bool showLineNumbers = false;
     bool saveSession = true;
-    bool bookmarkShowLineNum = true;
+    bool bookmarkShowLineNum = false;
     bool bookmarkHighlightCurrent = true;
-    bool memoShowLineNum = true;
-    bool memoSyncScroll = true;
-    bool memoHighlightText = true;
+    bool memoShowLineNum = false;
+    bool memoSyncScroll = false;
+    bool memoHighlightText = false;
     AppTheme theme = AppTheme::System;
     bool hasWindowPlacement = false;
     int winX = 0;
     int winY = 0;
-    int winW = 1280;
-    int winH = 820;
+    int winW = 1024;
+    int winH = 768;
     bool winMaximized = false;
     std::wstring winMonitorName;
     int tocDockSide = 0;   // 0=Left, 1=Right

@@ -248,6 +248,7 @@ private:
     int m_mapCacheW = 0, m_mapCacheH = 0;
     bool m_mapDirty = true;
     bool m_anchorSyncPending = false;
+    bool m_tocHighlightByCaret = false;
     bool m_autoSaveDirty = false;
     ULONGLONG m_lastEditTick = 0;
     int m_dpi = 96;

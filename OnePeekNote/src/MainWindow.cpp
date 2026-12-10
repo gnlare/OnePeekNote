@@ -151,7 +151,7 @@ bool MainWindow::Create(HINSTANCE hInst, int nCmdShow) {
             DEFAULT_PITCH | FF_SWISS, L"맑은 고딕");
     }
 
-    int initX = CW_USEDEFAULT, initY = CW_USEDEFAULT, initW = 1280, initH = 820;
+    int initX = CW_USEDEFAULT, initY = CW_USEDEFAULT, initW = 1024, initH = 768;
     int initShowCmd = nCmdShow;
     {
         POINT curPt = {};
@@ -164,7 +164,7 @@ bool MainWindow::Create(HINSTANCE hInst, int nCmdShow) {
             int monW = work.right - work.left;
             int monH = work.bottom - work.top;
             if (m_settings.hasWindowPlacement) {
-                initW = std::max(800, std::min(monW, m_settings.winW));
+                initW = std::max(500, std::min(monW, m_settings.winW));
                 initH = std::max(400, std::min(monH, m_settings.winH));
                 if (m_settings.winMonitorName == curMi.szDevice) {
                     initX = std::max((int)work.left, std::min((int)work.right - initW, m_settings.winX));
@@ -259,12 +259,14 @@ void MainWindow::CmdToggleToc() {
     bool next = !m_tocPanel.IsVisible();
     m_tocPanel.SetVisible(next);
     for (auto& d : m_docs) d.showToc = next;
+    LayoutAll();
 }
 
 void MainWindow::CmdToggleRef() {
     bool next = !m_refPanel.IsVisible();
     m_refPanel.SetVisible(next);
     for (auto& d : m_docs) d.showRef = next;
+    LayoutAll();
 }
 
 void MainWindow::CmdToggleMemo() {
@@ -272,6 +274,7 @@ void MainWindow::CmdToggleMemo() {
     m_memoPanel.SetVisible(next);
     for (auto& d : m_docs) d.showMemo = next;
     if (!next && m_memoEdit) ShowWindow(m_memoEdit, SW_HIDE);
+    LayoutAll();
 }
 
 void MainWindow::CmdToggleMinimap() {
@@ -488,7 +491,7 @@ LRESULT MainWindow::HandleMessage(UINT msg, WPARAM wp, LPARAM lp) {
     switch (msg) {
     case WM_GETMINMAXINFO: {
         auto* mmi = reinterpret_cast<MINMAXINFO*>(lp);
-        mmi->ptMinTrackSize.x = 800;
+        mmi->ptMinTrackSize.x = 500;
         mmi->ptMinTrackSize.y = 400;
         return 0;
     }
@@ -578,8 +581,8 @@ LRESULT MainWindow::HandleMessage(UINT msg, WPARAM wp, LPARAM lp) {
 
                 SetTextColor(dis->hDC, c.textSecondary);
                 RECT tr = { boxRc.left + Sc(5), boxRc.top + Sc(3), boxRc.right - Sc(5), boxRc.bottom - Sc(3) };
-                /*DrawTextW(dis->hDC, entry.content.empty() ? L"(클릭하여 메모 입력)" : entry.content.c_str(),
-                    -1, &tr, DT_LEFT | DT_TOP | DT_WORDBREAK | DT_NOPREFIX);*/
+                DrawTextW(dis->hDC, entry.content.empty() ? L"" : entry.content.c_str(),
+                    -1, &tr, DT_LEFT | DT_TOP | DT_WORDBREAK | DT_NOPREFIX);
             }
             SelectObject(dis->hDC, oldF);
             return TRUE;
@@ -593,22 +596,32 @@ LRESULT MainWindow::HandleMessage(UINT msg, WPARAM wp, LPARAM lp) {
 
             int firstVis = m_mainEditor ? (int)SendMessageW(m_mainEditor, EM_GETFIRSTVISIBLELINE, 0, 0) : -1;
             int activeBmIdx = -1;
-            if (m_settings.bookmarkHighlightCurrent && firstVis >= 0) {
-                long firstCp = (long)SendMessageW(m_mainEditor, EM_LINEINDEX, firstVis, 0);
-                for (size_t i = 0; i < tocs.size(); ++i) {
-                    if (tocs[i].cp <= firstCp) activeBmIdx = (int)i;
-                    else break;
+            if (m_settings.bookmarkHighlightCurrent && m_mainEditor) {
+                long refCp = -1;
+                if (m_tocHighlightByCaret) {
+                    CHARRANGE cr = {};
+                    SendMessageW(m_mainEditor, EM_EXGETSEL, 0, (LPARAM)&cr);
+                    refCp = cr.cpMin;
+                }
+                if (refCp < 0 && firstVis >= 0) {
+                    refCp = (long)SendMessageW(m_mainEditor, EM_LINEINDEX, firstVis, 0);
+                }
+                if (refCp >= 0) {
+                    for (size_t i = 0; i < tocs.size(); ++i) {
+                        if (tocs[i].cp <= refCp) activeBmIdx = (int)i;
+                        else break;
+                    }
                 }
             }
             bool isCurrentPos = m_settings.bookmarkHighlightCurrent && ((int)dis->itemID == activeBmIdx);
             bool selected = (dis->itemState & ODS_SELECTED) != 0;
-            COLORREF rowBg = isCurrentPos ? c.bgTabActive : (selected ? c.bgTabHover : c.bgPanel);
+            COLORREF rowBg = isCurrentPos ? c.bgTabActive2 : (selected ? c.bgTabHover : c.bgPanel);
             HBRUSH bg = CreateSolidBrush(rowBg);
             FillRect(dis->hDC, &dis->rcItem, bg);
             DeleteObject(bg);
             if (isCurrentPos) {
                 HBRUSH acc = CreateSolidBrush(c.accent);
-                RECT accR = { dis->rcItem.left, dis->rcItem.top + Sc(2), dis->rcItem.left + Sc(3), dis->rcItem.top + Sc(22) };
+                RECT accR = { dis->rcItem.left+Sc(1), dis->rcItem.top + Sc(2), dis->rcItem.left + Sc(5), dis->rcItem.top + Sc(22)};
                 FillRect(dis->hDC, &accR, acc);
                 DeleteObject(acc);
             }
@@ -733,6 +746,9 @@ LRESULT MainWindow::HandleMessage(UINT msg, WPARAM wp, LPARAM lp) {
             return 0;
         }
         if (id == IDC_MAIN_EDITOR && (code == EN_VSCROLL || code == EN_UPDATE)) {
+            if (code == EN_VSCROLL) {
+                m_tocHighlightByCaret = false;
+            }
             if (m_settings.showLineNumbers && m_lineNumGutter) {
                 InvalidateRect(m_lineNumGutter, nullptr, FALSE);
             }

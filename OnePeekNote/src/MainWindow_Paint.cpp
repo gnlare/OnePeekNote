@@ -11,36 +11,70 @@ void MainWindow::PaintMemoOverlay(HDC hdc) {
     ITextDocument* tom = m_docs[m_activeDoc].tdoc;
     int firstVis = (int)SendMessageW(m_mainEditor, EM_GETFIRSTVISIBLELINE, 0, 0);
     long firstCp = (long)SendMessageW(m_mainEditor, EM_LINEINDEX, firstVis, 0);
-    POINTL bottomPt = { 0, rc.bottom - 1 };
+    POINTL bottomPt = { rc.right, rc.bottom - 1 };
     long lastCp = (long)SendMessageW(m_mainEditor, EM_CHARFROMPOS, 0, (LPARAM)&bottomPt);   // RichEdit 는 POINTL 포인터를 받는다
+    long docLen = TextLengthOf(m_mainEditor);
+    if (lastCp < firstCp || lastCp > docLen) lastCp = docLen;
 
     HPEN bracketPen = CreatePen(PS_SOLID, 2, RGB(234, 179, 8));
     HPEN oldPen = (HPEN)SelectObject(hdc, bracketPen);
 
     for (const auto& m : memos) {
-        if (m.word.empty()) continue;
+        if (m.word.empty() || m.word == L"(메모)") continue;
         long ps = EntryCp(m.anchor, m.cp);
         if (ps > lastCp) continue;                       // 화면 아래
         long pe = ParaEndOf(tom, ps);
         if (pe < firstCp) continue;                      // 화면 위
-        FINDTEXTEXW ft = {};
-        ft.chrg.cpMin = std::max(ps, firstCp);
-        ft.chrg.cpMax = std::min(pe, std::min(ps + 4000, lastCp + 1));
-        ft.lpstrText = m.word.c_str();
-        if (ft.chrg.cpMax > ft.chrg.cpMin &&
-            SendMessageW(m_mainEditor, EM_FINDTEXTEXW, FR_DOWN | FR_MATCHCASE, (LPARAM)&ft) != -1) {
-            POINTL pt1 = {}, pt2 = {};
-            SendMessageW(m_mainEditor, EM_POSFROMCHAR, (WPARAM)&pt1, ft.chrgText.cpMin);
-            SendMessageW(m_mainEditor, EM_POSFROMCHAR, (WPARAM)&pt2, ft.chrgText.cpMax);
-            if (pt1.y >= rc.bottom) continue;
 
-            if (pt2.y == pt1.y && pt2.x > pt1.x) {
-                int rx = pt2.x + 2;
-                int ry = pt1.y + 3;
-                MoveToEx(hdc, rx - 6, ry, nullptr);
-                LineTo(hdc, rx, ry);
-                LineTo(hdc, rx, ry + 6);
+        long wStart = m.wordCp;
+        long wEnd = wStart + (long)m.word.size();
+        if (m.wordAnchor.Valid()) {
+            long as = 0, ae = 0;
+            if (m.wordAnchor.GetRange(as, ae)) {
+                wStart = as;
+                wEnd = (ae > as) ? ae : (as + (long)m.word.size());
             }
+        }
+        if (wStart < ps) {
+            wStart = ps;
+            wEnd = wStart + (long)m.word.size();
+        }
+        if (wEnd > docLen || wEnd <= wStart) continue;
+        if (wEnd < firstCp || wStart > lastCp) continue;
+
+        // 실제 문서의 해당 위치 텍스트가 메모 단어와 일치하는지 확인 (단어가 지워졌거나 변형된 경우 오표시 방지)
+        int wordLen = (int)(wEnd - wStart);
+        if (wordLen != (int)m.word.size() || wordLen > 256) continue;
+        std::wstring actual(wordLen + 1, 0);
+        TEXTRANGEW tr = { { wStart, wEnd }, &actual[0] };
+        LRESULT got = SendMessageW(m_mainEditor, EM_GETTEXTRANGE, 0, (LPARAM)&tr);
+        actual.resize(std::max<int>(0, (int)got));
+        if (actual != m.word) continue;
+
+        POINTL pt1 = { -1, -1 }, pt2 = { -1, -1 };
+        SendMessageW(m_mainEditor, EM_POSFROMCHAR, (WPARAM)&pt1, wStart);
+        SendMessageW(m_mainEditor, EM_POSFROMCHAR, (WPARAM)&pt2, wEnd);
+
+        // 단어가 줄 끝에 걸려 wEnd의 y좌표가 다음 줄로 넘어간 경우, 마지막 글자(wEnd - 1)의 우측 끝으로 보정
+        if (pt1.y >= 0 && pt2.y != pt1.y && wEnd > wStart) {
+            POINTL ptLast = { -1, -1 };
+            SendMessageW(m_mainEditor, EM_POSFROMCHAR, (WPARAM)&ptLast, wEnd - 1);
+            if (ptLast.y == pt1.y && ptLast.x >= pt1.x) {
+                int charW = (wEnd - 1 > wStart)
+                    ? std::max(4, (int)((ptLast.x - pt1.x) / (wEnd - 1 - wStart)))
+                    : 8;
+                pt2.x = ptLast.x + charW;
+                pt2.y = ptLast.y;
+            }
+        }
+
+        if (pt1.y < 0 || pt1.y >= rc.bottom) continue;
+        if (pt2.y == pt1.y && pt2.x > pt1.x && pt2.x > rc.left && pt1.x < rc.right) {
+            int rx = pt2.x + 2;
+            int ry = pt1.y + 3;
+            MoveToEx(hdc, rx - 6, ry, nullptr);
+            LineTo(hdc, rx, ry);
+            LineTo(hdc, rx, ry + 6);
         }
     }
 
@@ -316,8 +350,8 @@ void MainWindow::PaintLineGutter(HDC hdc) {
     int digitH = std::max<int>(1, tm.tmAscent - tm.tmInternalLeading);
     SetBkMode(memDC, TRANSPARENT);
     COLORREF lineNumCol = (ResolveTheme(m_settings.theme) == AppTheme::Dark)
-        ? RGB(115, 115, 120)
-        : RGB(165, 165, 165);
+        ? RGB(190, 190, 190)
+        : RGB(100, 100, 100);
     SetTextColor(memDC, lineNumCol);
 
     // 번호는 "Enter 로 나뉜 문단" 기준이다. 자동 줄바꿈된 이어지는 줄에는 번호를 붙이지 않는다.

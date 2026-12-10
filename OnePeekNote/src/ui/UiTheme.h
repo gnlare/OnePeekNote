@@ -75,6 +75,7 @@ struct ThemeColors {
     COLORREF bgToolbar;
     COLORREF bgTabBar;
     COLORREF bgTabActive;
+    COLORREF bgTabActive2;
     COLORREF bgTabInactive;
     COLORREF bgTabHover;
     COLORREF bgPanel;
@@ -98,6 +99,7 @@ inline const ThemeColors& GetThemeColors(AppTheme theme) {
             RGB(37, 37, 38),      // bgToolbar
             RGB(32, 32, 32),      // bgTabBar
             RGB(45, 45, 48),      // bgTabActive
+            RGB(55, 55, 58),      // bgTabActive2
             RGB(32, 32, 32),      // bgTabInactive
             RGB(52, 52, 56),      // bgTabHover
             RGB(37, 37, 38),      // bgPanel
@@ -119,6 +121,7 @@ inline const ThemeColors& GetThemeColors(AppTheme theme) {
         RGB(248, 248, 248),   // bgToolbar
         RGB(232, 232, 232),   // bgTabBar
         RGB(255, 255, 255),   // bgTabActive
+        RGB(225, 240, 250),   // bgTabActive2
         RGB(232, 232, 232),   // bgTabInactive
         RGB(220, 220, 220),   // bgTabHover
         RGB(246, 246, 246),   // bgPanel

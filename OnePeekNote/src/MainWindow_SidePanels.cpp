@@ -37,9 +37,18 @@ void MainWindow::UpdateTocPreview(TocEntry& entry, long nextBookmarkCp) const {
         ITextDocument* tom = m_docs[m_activeDoc].tdoc;
         long len = TextLengthOf(m_mainEditor);
         long cp = ParaEndOf(tom, entry.cp);
-        for (int i = 1; i <= 3; ++i) {
-            if (cp >= nextBookmarkCp || cp >= len) break;
-            entry.previewLines.push_back(ParaTextOf(tom, cp));
+        while (cp < nextBookmarkCp && cp < len && (int)entry.previewLines.size() < 2) {
+            std::wstring text = ParaTextOf(tom, cp);
+            bool hasNonSpace = false;
+            for (wchar_t ch : text) {
+                if (!iswspace(ch)) {
+                    hasNonSpace = true;
+                    break;
+                }
+            }
+            if (hasNonSpace) {
+                entry.previewLines.push_back(std::move(text));
+            }
             long nx = ParaEndOf(tom, cp);
             if (nx <= cp) break;
             cp = nx;
@@ -267,28 +276,28 @@ std::wstring MainWindow::SelectNearestWordAtCaret() {
 void MainWindow::CmdAddMemo() {
     if (m_activeDoc < 0 || m_activeDoc >= (int)m_docs.size() || !m_mainEditor) return;
     CommitMemoEdit();
+    SyncAnchors(false);
+
     std::wstring word = SelectNearestWordAtCaret();
     if (word.empty()) word = L"(메모)";
     CHARRANGE cr = {};
     SendMessageW(m_mainEditor, EM_EXGETSEL, 0, (LPARAM)&cr);
-    const long paraCp = ParagraphStartCp(cr.cpMin);       // 화면 줄이 아니라 문단 위치로 저장
+    const long wordCp = cr.cpMin;
+    const long wordEndCp = std::max(wordCp, (long)cr.cpMax);
+    const long paraCp = ParagraphStartCp(wordCp);
     ITextDocument* tom = m_docs[m_activeDoc].tdoc;
-
-    if (!m_memoPanel.IsVisible()) {
-        for (auto& d : m_docs) d.showMemo = true;
-        m_memoPanel.SetVisible(true);
-    }
 
     auto& memos = m_docs[m_activeDoc].memos;
     PushSideUndo();
     int targetIdx = -1;
     const long paraNum = std::max(1L, ParagraphNumberAtCp(paraCp));
     for (size_t i = 0; i < memos.size(); ++i) {
-        if (memos[i].word == word) {
+        if (memos[i].word == word && memos[i].cp == paraCp && memos[i].wordCp == wordCp) {
             targetIdx = (int)i;
-            memos[i].cp = paraCp;
+            memos[i].wordCp = wordCp;
             memos[i].paraNum = paraNum;
             memos[i].anchor.Attach(tom, paraCp);
+            memos[i].wordAnchor.Attach(tom, wordCp, wordEndCp);
             memos[i].expanded = true;
             break;
         }
@@ -296,26 +305,33 @@ void MainWindow::CmdAddMemo() {
     if (targetIdx < 0) {
         MemoEntry me;
         me.cp = paraCp;
+        me.wordCp = wordCp;
         me.paraNum = paraNum;
         me.word = word;
         me.expanded = true;
         me.anchor.Attach(tom, paraCp);
+        me.wordAnchor.Attach(tom, wordCp, wordEndCp);
         memos.push_back(std::move(me));
-        targetIdx = (int)memos.size() - 1;
     }
 
     std::stable_sort(memos.begin(), memos.end(), [](const MemoEntry& a, const MemoEntry& b) {
-        return a.cp < b.cp;
+        if (a.cp != b.cp) return a.cp < b.cp;
+        return a.wordCp < b.wordCp;
     });
     for (size_t i = 0; i < memos.size(); ++i) {
-        if (memos[i].word == word && memos[i].cp == paraCp) {
+        if (memos[i].word == word && memos[i].cp == paraCp && memos[i].wordCp == wordCp) {
             targetIdx = (int)i;
             break;
         }
     }
 
     m_activeMemoEditIdx = targetIdx;
+    m_loadedMemoEditIdx = -1;
     m_docs[m_activeDoc].modified = true;
+    if (!m_memoPanel.IsVisible()) {
+        for (auto& d : m_docs) d.showMemo = true;
+        m_memoPanel.SetVisible(true);
+    }
     RefreshMemoList();
     RefreshDocTabBar();
     LayoutAll();
@@ -551,8 +567,9 @@ LRESULT CALLBACK MainWindow::TocListSubclassProc(HWND hwnd, UINT msg, WPARAM wp,
                     return 0;
                 }
                 if (pt.y < itemRc.top + Sc(24)) {
-                    SendMessageW(hwnd, LB_SETCURSEL, idx, 0);
-                    self->JumpToCp(self->EntryCp(tocs[idx].anchor, tocs[idx].cp));
+                    const long targetCp = self->EntryCp(tocs[idx].anchor, tocs[idx].cp);
+                    self->JumpToCp(targetCp, true);
+                    SendMessageW(hwnd, LB_SETCURSEL, (WPARAM)-1, 0);
                     return 0;
                 }
             }

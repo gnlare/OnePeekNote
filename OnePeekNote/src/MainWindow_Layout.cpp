@@ -391,9 +391,14 @@ void MainWindow::LayoutAll() {
         ShowWindow(m_lineNumGutter, SW_SHOW);
         MoveWindow(m_lineNumGutter, leftX, workTop, gutterW, edH, TRUE);
         MoveWindow(m_mainEditor, leftX + gutterW, workTop, std::max(80, edW - gutterW - sbW - mapW), edH, TRUE);
+        InvalidateRect(m_lineNumGutter, nullptr, FALSE);
     } else {
         if (m_lineNumGutter) ShowWindow(m_lineNumGutter, SW_HIDE);
         MoveWindow(m_mainEditor, leftX, workTop, std::max(80, edW - sbW - mapW), edH, TRUE);
+    }
+    if (m_mainEditor) {
+        InvalidateRect(m_mainEditor, nullptr, FALSE);
+        UpdateWindow(m_mainEditor);
     }
     if (m_mainScroll.GetHwnd()) {
         MoveWindow(m_mainScroll.GetHwnd(), edRight - Sc(12), workTop, Sc(12), edH, TRUE);

@@ -337,6 +337,7 @@ LRESULT CALLBACK MainWindow::MainEditorSubclassProc(HWND hwnd, UINT msg, WPARAM 
         return 0;
     }
     if (self && msg == WM_MOUSEWHEEL && !(GetKeyState(VK_CONTROL) & 0x8000)) {
+        self->m_tocHighlightByCaret = false;
         int delta = GET_WHEEL_DELTA_WPARAM(wp);
         int lines = -(delta / 120) * 3;
         if (lines != 0) {

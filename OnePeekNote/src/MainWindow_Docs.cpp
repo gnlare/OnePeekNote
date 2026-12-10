@@ -98,7 +98,10 @@ void MainWindow::EnsureDocEditor(int index) {
 void MainWindow::DestroyDocEditor(DocumentData& d) {
     // ITextRange 는 창을 파괴하기 전에 반드시 해제해야 한다 (되돌리기 스냅샷의 복제본 포함)
     for (auto& e : d.tocEntries) e.anchor.Reset();
-    for (auto& m : d.memos) m.anchor.Reset();
+    for (auto& m : d.memos) {
+        m.anchor.Reset();
+        m.wordAnchor.Reset();
+    }
     d.sideUndoStack.clear();
     if (d.tdoc) { d.tdoc->Release(); d.tdoc = nullptr; }
     if (d.ole) { d.ole->Release(); d.ole = nullptr; }
@@ -130,52 +133,27 @@ void MainWindow::SyncAllDocRtf() {
     for (auto& d : m_docs) SyncDocRtf(d);
 }
 
-// 에디터가 만들어진 직후: 저장된 위치(cp, 또는 구버전의 줄 번호)를 ITextRange 앵커로 바꾼다
+// 에디터가 만들어진 직후: 저장된 위치(cp, wordCp)를 ITextRange 앵커로 바꾼다
 void MainWindow::BindAnchors(DocumentData& d) {
     if (!d.edit || !d.tdoc) return;
     ITextDocument* tom = d.tdoc;
     long len = TextLengthOf(d.edit);
 
-    auto legacyToCp = [&](int legacyLine, const std::wstring& needle, bool exactParagraph) -> long {
-        int total = (int)SendMessageW(d.edit, EM_GETLINECOUNT, 0, 0);
-        long cp = -1;
-        if (legacyLine >= 0 && legacyLine < total) cp = (long)SendMessageW(d.edit, EM_LINEINDEX, legacyLine, 0);
-        if (cp >= 0 && !needle.empty()) {
-            std::wstring t = ParaTextOf(tom, cp);
-            bool ok = exactParagraph ? (t == needle) : (t.find(needle) != std::wstring::npos);
-            if (ok) return ParaStartOf(tom, cp);
-        }
-        if (!needle.empty()) {   // 창 너비가 달라 어긋난 경우: 1회만 제목으로 찾는다
-            FINDTEXTEXW ft = {};
-            ft.chrg.cpMin = 0; ft.chrg.cpMax = -1;
-            ft.lpstrText = needle.c_str();
-            while (SendMessageW(d.edit, EM_FINDTEXTEXW, FR_DOWN | FR_MATCHCASE, (LPARAM)&ft) != -1) {
-                long ps = ParaStartOf(tom, ft.chrgText.cpMin);
-                std::wstring t = ParaTextOf(tom, ps);
-                if (exactParagraph ? (t == needle) : (t.find(needle) != std::wstring::npos)) return ps;
-                ft.chrg.cpMin = ft.chrgText.cpMax;
-            }
-        }
-        return cp >= 0 ? ParaStartOf(tom, cp) : 0;
-    };
-
     for (auto& e : d.tocEntries) {
-        long cp = e.cp;
-        if (e.legacyLine >= 0 && cp < 0) cp = legacyToCp(e.legacyLine, e.title, true);
-        e.legacyLine = -1;
-        cp = std::max(0L, std::min(cp, len));
+        long cp = std::max(0L, std::min(e.cp, len));
         e.cp = ParaStartOf(tom, cp);
         e.paraNum = std::max(1L, ParaNumberOf(tom, e.cp));
         e.anchor.Attach(tom, e.cp);
     }
     for (auto& m : d.memos) {
-        long cp = m.cp;
-        if (m.legacyLine >= 0 && cp < 0) cp = legacyToCp(m.legacyLine, m.word, false);
-        m.legacyLine = -1;
-        cp = std::max(0L, std::min(cp, len));
+        long cp = std::max(0L, std::min(m.cp, len));
         m.cp = ParaStartOf(tom, cp);
         m.paraNum = std::max(1L, ParaNumberOf(tom, m.cp));
         m.anchor.Attach(tom, m.cp);
+
+        m.wordCp = std::max(m.cp, std::min(m.wordCp, len));
+        long wEnd = std::min(len, m.wordCp + (long)m.word.size());
+        m.wordAnchor.Attach(tom, m.wordCp, wEnd);
     }
     d.hasDirtyRange = false;
     d.dirtyMinCp = LONG_MAX;
@@ -185,7 +163,10 @@ void MainWindow::BindAnchors(DocumentData& d) {
     d.tocEntries.erase(std::unique(d.tocEntries.begin(), d.tocEntries.end(),
         [](const TocEntry& a, const TocEntry& b) { return a.cp == b.cp; }), d.tocEntries.end());
     std::stable_sort(d.memos.begin(), d.memos.end(),
-        [](const MemoEntry& a, const MemoEntry& b) { return a.cp < b.cp; });
+        [](const MemoEntry& a, const MemoEntry& b) {
+            if (a.cp != b.cp) return a.cp < b.cp;
+            return a.wordCp < b.wordCp;
+        });
 }
 
 void MainWindow::OnDpiInit() { m_dpi = UiDpi(); }
@@ -287,18 +268,51 @@ void MainWindow::SyncAnchors(bool refreshUi) {
         long ps = ParaStartOf(tom, c);
         if (ps != c) m.anchor.SetPos(ps);
 
+        long wc = m.wordCp;
+        if (m.wordAnchor.Valid()) {
+            long ws = wc, we = wc;
+            if (m.wordAnchor.GetRange(ws, we)) {
+                wc = ws;
+                long expectedEnd = std::min(TextLengthOf(doc.edit), ws + (long)m.word.size());
+                if (we != expectedEnd) {
+                    m.wordAnchor.Attach(tom, ws, expectedEnd);
+                }
+            }
+        }
+        if (wc < ps) wc = ps;
+
         long pnum = ParaNumberOf(tom, ps);
         if (pnum <= 0) pnum = 1;
 
-        if (ps != m.cp || pnum != m.paraNum) {
+        if (ps != m.cp || wc != m.wordCp || pnum != m.paraNum) {
             m.cp = ps;
+            m.wordCp = wc;
             m.paraNum = pnum;
             memoChanged = true;
         }
     }
-    auto memoLess = [](const MemoEntry& a, const MemoEntry& b) { return a.cp < b.cp; };
+    auto memoLess = [](const MemoEntry& a, const MemoEntry& b) {
+        if (a.cp != b.cp) return a.cp < b.cp;
+        return a.wordCp < b.wordCp;
+    };
     if (!std::is_sorted(doc.memos.begin(), doc.memos.end(), memoLess)) {
+        long editCp = -1, editWordCp = -1;
+        std::wstring editWord;
+        if (m_activeMemoEditIdx >= 0 && m_activeMemoEditIdx < (int)doc.memos.size()) {
+            editCp = doc.memos[m_activeMemoEditIdx].cp;
+            editWordCp = doc.memos[m_activeMemoEditIdx].wordCp;
+            editWord = doc.memos[m_activeMemoEditIdx].word;
+        }
         std::stable_sort(doc.memos.begin(), doc.memos.end(), memoLess);
+        if (editCp >= 0) {
+            for (size_t i = 0; i < doc.memos.size(); ++i) {
+                if (doc.memos[i].cp == editCp && doc.memos[i].wordCp == editWordCp && doc.memos[i].word == editWord) {
+                    m_activeMemoEditIdx = (int)i;
+                    m_loadedMemoEditIdx = -1;
+                    break;
+                }
+            }
+        }
         memoChanged = true;
     }
 
@@ -407,6 +421,9 @@ void MainWindow::JumpToCp(long cp, bool focusEditor) {
     if (targetLine != firstVis) {
         SendMessageW(m_mainEditor, EM_LINESCROLL, 0, targetLine - firstVis);
     }
+    int afterFirstVis = (int)SendMessageW(m_mainEditor, EM_GETFIRSTVISIBLELINE, 0, 0);
+    // 문서 하단이나 짧은 문서라 대상 줄을 화면 1행까지 올릴 수 없는 경우에만 캐럿 기준 강조 사용
+    m_tocHighlightByCaret = (afterFirstVis != targetLine);
     SyncMainScrollbar();
     if (m_settings.showLineNumbers && m_lineNumGutter) {
         InvalidateRect(m_lineNumGutter, nullptr, FALSE);
