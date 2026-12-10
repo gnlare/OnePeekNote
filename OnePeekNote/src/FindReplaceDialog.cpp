@@ -21,7 +21,7 @@ bool FindReplaceDialog::Create(HWND hOwner, HINSTANCE hInst) {
     wc.hbrBackground = (HBRUSH)(COLOR_WINDOW + 1);
     RegisterClassExW(&wc);
 
-    m_font = CreateFontW(-13, 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE,
+    m_font = CreateFontW(-Sc(13), 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE,
         DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY,
         DEFAULT_PITCH | FF_SWISS, L"맑은 고딕");
 
@@ -30,7 +30,7 @@ bool FindReplaceDialog::Create(HWND hOwner, HINSTANCE hInst) {
         WS_EX_TOOLWINDOW | WS_EX_CONTROLPARENT,
         kFindDlgClass, L"찾기 및 바꾸기",
         WS_POPUP | WS_CAPTION | WS_SYSMENU,
-        240, 180, 490, 138,
+        Sc(240), Sc(180), Sc(490), Sc(138),
         hOwner, nullptr, hInst, this);
 
     if (!m_hwnd) return false;
@@ -39,26 +39,26 @@ bool FindReplaceDialog::Create(HWND hOwner, HINSTANCE hInst) {
 
     // Top row: Find text + [찾기] button
     HWND lblFind = CreateWindowExW(0, L"STATIC", L"찾기",
-        WS_CHILD | WS_VISIBLE, 12, 16, 44, 22, m_hwnd, nullptr, hInst, nullptr);
+        WS_CHILD | WS_VISIBLE, Sc(12), Sc(16), Sc(44), Sc(22), m_hwnd, nullptr, hInst, nullptr);
     m_editFind = CreateWindowExW(0, L"EDIT", L"",
         WS_CHILD | WS_VISIBLE | WS_TABSTOP | ES_AUTOHSCROLL,
-        62, 16, 240, 21, m_hwnd, (HMENU)IDC_FR_FIND_EDIT, hInst, nullptr);
+        Sc(62), Sc(16), Sc(240), Sc(21), m_hwnd, (HMENU)IDC_FR_FIND_EDIT, hInst, nullptr);
     m_btnFind = CreateWindowExW(0, L"BUTTON", L"찾기",
         WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_OWNERDRAW,
-        312, 12, 152, 27, m_hwnd, (HMENU)IDC_FR_BTN_FIND, hInst, nullptr);
+        Sc(312), Sc(12), Sc(152), Sc(27), m_hwnd, (HMENU)IDC_FR_BTN_FIND, hInst, nullptr);
 
     // Bottom row: Replace text + [바꾸기] + [모두 바꾸기] buttons
     HWND lblRep = CreateWindowExW(0, L"STATIC", L"교체",
-        WS_CHILD | WS_VISIBLE, 12, 54, 44, 22, m_hwnd, nullptr, hInst, nullptr);
+        WS_CHILD | WS_VISIBLE, Sc(12), Sc(54), Sc(44), Sc(22), m_hwnd, nullptr, hInst, nullptr);
     m_editReplace = CreateWindowExW(0, L"EDIT", L"",
         WS_CHILD | WS_VISIBLE | WS_TABSTOP | ES_AUTOHSCROLL,
-        62, 54, 240, 21, m_hwnd, (HMENU)IDC_FR_REPLACE_EDIT, hInst, nullptr);
+        Sc(62), Sc(54), Sc(240), Sc(21), m_hwnd, (HMENU)IDC_FR_REPLACE_EDIT, hInst, nullptr);
     m_btnReplace = CreateWindowExW(0, L"BUTTON", L"바꾸기",
         WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_OWNERDRAW,
-        312, 50, 72, 27, m_hwnd, (HMENU)IDC_FR_BTN_REPLACE, hInst, nullptr);
+        Sc(312), Sc(50), Sc(72), Sc(27), m_hwnd, (HMENU)IDC_FR_BTN_REPLACE, hInst, nullptr);
     m_btnReplaceAll = CreateWindowExW(0, L"BUTTON", L"모두 바꾸기",
         WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_OWNERDRAW,
-        388, 50, 76, 27, m_hwnd, (HMENU)IDC_FR_BTN_REPLACE_ALL, hInst, nullptr);
+        Sc(388), Sc(50), Sc(76), Sc(27), m_hwnd, (HMENU)IDC_FR_BTN_REPLACE_ALL, hInst, nullptr);
 
     setF(lblFind); setF(m_editFind); setF(m_btnFind);
     setF(lblRep);  setF(m_editReplace); setF(m_btnReplace); setF(m_btnReplaceAll);

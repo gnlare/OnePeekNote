@@ -19,7 +19,7 @@ bool CustomTabBar::Create(HWND hParent, HINSTANCE hInst, int id, bool showAddBut
     wc.style = CS_HREDRAW | CS_VREDRAW | CS_DBLCLKS;
     RegisterClassExW(&wc);
 
-    m_font = CreateFontW(-13, 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE,
+    m_font = CreateFontW(-Sc(13), 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE,
         DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY,
         DEFAULT_PITCH | FF_SWISS, L"맑은 고딕");
 
@@ -77,16 +77,16 @@ void CustomTabBar::RecalcLayout() {
     GetClientRect(m_hwnd, &rcClient);
     int cw = rcClient.right - rcClient.left;
     int h = rcClient.bottom - rcClient.top;
-    if (h <= 0) h = 32;
+    if (h <= 0) h = Sc(32);
 
     HDC hdc = GetDC(m_hwnd);
     HFONT oldFont = (HFONT)SelectObject(hdc, m_font);
 
-    int x = 4;
-    const int minW = 72;
-    const int closeBtnSize = 18;
-    const int padLeft = 10;
-    const int padRight = 8;
+    int x = Sc(4);
+    const int minW = Sc(72);
+    const int closeBtnSize = Sc(18);
+    const int padLeft = Sc(10);
+    const int padRight = Sc(8);
 
     for (size_t i = 0; i < m_tabs.size(); ++i) {
         SIZE sz = {};
@@ -96,7 +96,7 @@ void CustomTabBar::RecalcLayout() {
         int w = padLeft + sz.cx + 10 + closeBtnSize + padRight;
         w = std::max(minW, std::min(m_maxTabWidth, w));
 
-        RECT tr = { x, 3, x + w, h };
+        RECT tr = { x, Sc(3), x + w, h };
         m_tabRects.push_back(tr);
 
         int cy = (tr.top + tr.bottom) / 2;
@@ -114,15 +114,15 @@ void CustomTabBar::RecalcLayout() {
     int addW = m_showAddButton ? 28 : 0;
     if (cw > 0 && x + addW > cw) {
         m_overflow = true;
-        int btnSize = 24;
+        int btnSize = Sc(24);
         int cy = h / 2;
-        m_dropdownRect = { cw - btnSize - 4, cy - btnSize / 2, cw - 4, cy + btnSize / 2 };
+        m_dropdownRect = { cw - btnSize - Sc(4), cy - btnSize / 2, cw - Sc(4), cy + btnSize / 2 };
     }
 
     if (m_showAddButton) {
-        int btnSize = 24;
+        int btnSize = Sc(24);
         int cy = h / 2;
-        int addX = m_overflow ? (m_dropdownRect.left - btnSize - 4) : (x + 2);
+        int addX = m_overflow ? (m_dropdownRect.left - btnSize - Sc(4)) : (x + Sc(2));
         m_addRect = { addX, cy - btnSize / 2, addX + btnSize, cy + btnSize / 2 };
     }
 
@@ -201,13 +201,13 @@ void CustomTabBar::OnPaint(HDC hdc) {
 
             // Top accent line
             HBRUSH acc = CreateSolidBrush(c.accent);
-            RECT accR = { tr.left, tr.top, tr.right, tr.top + 2 };
+            RECT accR = { tr.left, tr.top, tr.right, tr.top + Sc(2) };
             FillRect(memDC, &accR, acc);
             DeleteObject(acc);
         }
 
         // Title text with ellipsis
-        RECT textRc = { tr.left + 10, tr.top, cr.left - 4, tr.bottom };
+        RECT textRc = { tr.left + Sc(10), tr.top, cr.left - Sc(4), tr.bottom };
         SetTextColor(memDC, isActive ? c.textPrimary : c.textSecondary);
         DrawTextW(memDC, m_tabs[i].title.c_str(), -1, &textRc,
             DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS | DT_NOPREFIX);
@@ -466,7 +466,7 @@ LRESULT CustomTabBar::HandleMessage(UINT msg, WPARAM wp, LPARAM lp) {
 
 bool CustomTabBar::IsTabTitleTruncated(int index) const {
     if (index < 0 || index >= (int)m_tabs.size() || index >= (int)m_tabRects.size()) return false;
-    int availW = (m_closeRects[index].left - 4) - (m_tabRects[index].left + 10);
+    int availW = (m_closeRects[index].left - Sc(4)) - (m_tabRects[index].left + Sc(10));
     if (availW <= 0) return false;
     HDC hdc = GetDC(m_hwnd);
     HFONT oldF = (HFONT)SelectObject(hdc, m_font);
@@ -518,8 +518,8 @@ void CustomTabBar::BeginRename(int index) {
     EndRename(false);
     m_renameIndex = index;
     const RECT& tr = m_tabRects[index];
-    int ex = tr.left + 6;
-    int ew = std::max(40, (int)(m_closeRects[index].left - ex - 2));
+    int ex = tr.left + Sc(6);
+    int ew = std::max(Sc(40), (int)(m_closeRects[index].left - ex - Sc(2)));
     int ey = tr.top + 3;
     int eh = std::max(18, (int)(tr.bottom - tr.top - 6));
 

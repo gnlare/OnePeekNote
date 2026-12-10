@@ -76,7 +76,7 @@ private:
     AppTheme m_theme = AppTheme::Light;
     bool m_visible = false;
     int m_dockWidth = 240;
-    const int m_headerHeight = 28;
+    const int m_headerHeight = Sc(28);
     int m_topReserved = 0;
 
     RECT m_btnDockToggle = {};

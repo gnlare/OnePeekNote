@@ -6,6 +6,7 @@
 #include <string>
 #include <vector>
 #include "Theme.h"
+#include "ui/UiKeyChord.h"
 
 enum class ActionId {
     NewFile = 0,
@@ -29,15 +30,6 @@ enum class ActionId {
     PrevBookmark,
     NextBookmark,
     Count
-};
-
-struct KeyChord {
-    UINT modifiers = 0; // MOD_CONTROL, MOD_ALT, MOD_SHIFT
-    UINT vk = 0;        // Virtual key code (0 = empty)
-
-    bool IsEmpty() const { return vk == 0; }
-    bool operator==(const KeyChord& o) const { return modifiers == o.modifiers && vk == o.vk; }
-    bool operator!=(const KeyChord& o) const { return !(*this == o); }
 };
 
 struct ShortcutEntry {
@@ -83,6 +75,5 @@ struct AppSettings {
     void Save(const std::wstring& filePath) const;
 };
 
-std::wstring KeyChordToString(const KeyChord& chord);
 std::wstring GetSettingsFilePath();
 std::wstring GetSystemDefaultFontName();

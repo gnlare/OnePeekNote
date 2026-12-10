@@ -1,10 +1,8 @@
-#include "ColorPickerDialog.h"
+﻿#include "ColorPickerDialog.h"
 #include <windowsx.h>
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
-
-static const wchar_t* kColorPickerClass = L"OnePeekColorPickerModal";
 
 enum {
     IDC_CP_HEX = 5001,
@@ -18,8 +16,9 @@ enum {
     IDC_CP_BTN_CANCEL
 };
 
-static const int kClientW = 488;
-static const int kClientH = 314;
+// 논리 크기(96dpi 기준). 모든 좌표는 아래 함수에서 Sc() 로 한 번에 스케일한다.
+static const int kLogicalW = 488;
+static const int kLogicalH = 314;
 
 static const COLORREF kPresets[35] = {
     RGB(0x00,0x00,0x00), RGB(0x40,0x40,0x40), RGB(0x80,0x80,0x80), RGB(0xBF,0xBF,0xBF), RGB(0xFF,0xFF,0xFF),
@@ -39,8 +38,8 @@ static void RgbToHsv(COLORREF c, double& h, double& s, double& v) {
     double r = GetRValue(c) / 255.0;
     double g = GetGValue(c) / 255.0;
     double b = GetBValue(c) / 255.0;
-    double mx = std::max(r, std::max(g, b));
-    double mn = std::min(r, std::min(g, b));
+    double mx = (std::max)(r, (std::max)(g, b));
+    double mn = (std::min)(r, (std::min)(g, b));
     double d = mx - mn;
     v = mx;
     s = (mx > 0.0) ? (d / mx) : 0.0;
@@ -69,144 +68,70 @@ static COLORREF HsvToRgb(double h, double s, double v) {
     else              { r = c; g = 0; b = x; }
     auto toB = [](double f) {
         int iv = (int)std::lround(f * 255.0);
-        return (BYTE)std::max(0, std::min(255, iv));
+        return (BYTE)(std::max)(0, (std::min)(255, iv));
     };
     return RGB(toB(r + m), toB(g + m), toB(b + m));
 }
 
-static const RECT kSvRect  = { 208, 18, 208 + 264, 18 + 156 };
-static const RECT kHueRect = { 274, 188, 274 + 198, 188 + 12 };
+static RECT SvRect()  { RECT r = { Sc(208), Sc(18),  Sc(208) + Sc(264), Sc(18) + Sc(156) }; return r; }
+static RECT HueRect() { RECT r = { Sc(274), Sc(188), Sc(274) + Sc(198), Sc(188) + Sc(12) };  return r; }
 
-static RECT GetPresetRect(int idx) {
-    int r = idx / 5;
-    int col = idx % 5;
-    int x = 16 + col * 33;
-    int y = 18 + r * 27;
-    return { x, y, x + 28, y + 21 };
+static RECT PresetRect(int idx) {
+    int r = idx / 5, col = idx % 5;
+    int x = Sc(16) + col * Sc(33);
+    int y = Sc(18) + r * Sc(27);
+    RECT rc = { x, y, x + Sc(28), y + Sc(21) };
+    return rc;
 }
 
-static RECT GetCustomRect(int idx) {
-    int x = 16 + idx * 33;
-    int y = 18 + 208;
-    return { x, y, x + 28, y + 21 };
+static RECT CustomRect(int idx) {
+    int x = Sc(16) + idx * Sc(33);
+    int y = Sc(18 + 208);
+    RECT rc = { x, y, x + Sc(28), y + Sc(21) };
+    return rc;
 }
 
-ColorPickerDialog::Result ColorPickerDialog::ShowModal(HWND hParent, HINSTANCE hInst, AppTheme theme, COLORREF initialColor, bool isBackColor) {
-    m_parent = hParent;
-    m_hInst = hInst;
-    m_theme = theme;
+ColorPickerDialog::Result ColorPickerDialog::ShowModal(HWND hParent, HINSTANCE, AppTheme theme,
+                                                       COLORREF initialColor, bool isBackColor) {
     m_isBackColor = isBackColor;
-    m_accepted = false;
     m_isDefault = false;
-    m_closed = false;
+    m_eyedropper = false;
+    m_dragSv = m_dragHue = false;
     m_svHue = -1.0;
-
     SetRgb(initialColor, false);
 
-    WNDCLASSEXW wc = {};
-    wc.cbSize = sizeof(wc);
-    wc.lpfnWndProc = WndProc;
-    wc.hInstance = hInst;
-    wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
-    wc.lpszClassName = kColorPickerClass;
-    RegisterClassExW(&wc);
-
-    m_font = CreateFontW(-13, 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE,
-        DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY,
-        DEFAULT_PITCH | FF_SWISS, L"맑은 고딕");
-    m_fontBold = CreateFontW(-13, 0, 0, 0, FW_BOLD, FALSE, FALSE, FALSE,
-        DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY,
-        DEFAULT_PITCH | FF_SWISS, L"맑은 고딕");
-    m_fontMono = CreateFontW(-13, 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE,
-        DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY,
-        FIXED_PITCH | FF_MODERN, L"Consolas");
-
-    RECT wr = { 0, 0, kClientW, kClientH };
-    DWORD style = WS_POPUP | WS_CAPTION | WS_SYSMENU | WS_VISIBLE;
-    DWORD exStyle = WS_EX_DLGMODALFRAME;
-    AdjustWindowRectEx(&wr, style, FALSE, exStyle);
-    int w = wr.right - wr.left;
-    int h = wr.bottom - wr.top;
-
-    RECT prc = {};
-    GetWindowRect(hParent, &prc);
-    int x = prc.left + ((prc.right - prc.left) - w) / 2;
-    int y = prc.top + ((prc.bottom - prc.top) - h) / 2;
-
-    m_hwnd = CreateWindowExW(
-        exStyle,
-        kColorPickerClass, L"색상 선택",
-        style,
-        x, y, w, h,
-        hParent, nullptr, hInst, this);
-
-    if (!m_hwnd) return {};
-
-    ApplyWindowDarkTitleBar(m_hwnd, m_theme);
-    ThemeColors c = GetThemeColors(m_theme);
-    m_bgBrush = CreateSolidBrush(c.bgPanel);
-    m_editBrush = CreateSolidBrush(c.bgControl);
-
-    CreateControls(hInst);
-    UpdateInputsFromColor();
-
-    EnableWindow(hParent, FALSE);
-    MSG msg;
-    while (!m_closed && GetMessageW(&msg, nullptr, 0, 0)) {
-        if (msg.message == WM_KEYDOWN && msg.wParam == VK_ESCAPE) {
-            if (m_eyedropper) {
-                m_eyedropper = false;
-                ReleaseCapture();
-                SetCursor(LoadCursorW(nullptr, IDC_ARROW));
-                continue;
-            }
-            m_accepted = false;
-            m_closed = true;
-            break;
-        }
-        TranslateMessage(&msg);
-        DispatchMessageW(&msg);
-    }
-
-    EnableWindow(hParent, TRUE);
-    SetForegroundWindow(hParent);
-
-    if (m_hwnd) {
-        DestroyWindow(m_hwnd);
-        m_hwnd = nullptr;
-    }
-
-    return Result{ m_accepted, m_isDefault, m_color };
+    SetTitle(L"색상 선택");
+    SetTheme(theme);
+    SetContentSize(Sc(kLogicalW), Sc(kLogicalH));
+    int r = RunModal(hParent);
+    return Result{ r == IDOK, (r == IDOK) && m_isDefault, m_color };
 }
 
-void ColorPickerDialog::CreateControls(HINSTANCE hInst) {
+bool ColorPickerDialog::IsPrimaryButton(int id) const { return id == IDC_CP_BTN_OK; }
+
+void ColorPickerDialog::OnCreateControls() {
     auto mkEdit = [&](int id, int x, int y, int w, int h, HFONT f) {
-        HWND e = CreateWindowExW(0, L"EDIT", L"",
-            WS_CHILD | WS_VISIBLE | WS_TABSTOP | ES_CENTER | ES_AUTOHSCROLL,
-            x + 2, y + 5, w - 4, h - 10, m_hwnd, reinterpret_cast<HMENU>((INT_PTR)id), hInst, nullptr);
-        SendMessageW(e, WM_SETFONT, (WPARAM)f, TRUE);
-        return e;
+        return AddEdit(id, Sc(x) + Sc(2), Sc(y) + Sc(5), Sc(w) - Sc(4), Sc(h) - Sc(10), f, ES_CENTER);
     };
+    m_editHex = mkEdit(IDC_CP_HEX, 208, 216, 96, 28, FontMono());
+    m_editR   = mkEdit(IDC_CP_R,   312, 216, 48, 28, FontNormal());
+    m_editG   = mkEdit(IDC_CP_G,   366, 216, 48, 28, FontNormal());
+    m_editB   = mkEdit(IDC_CP_B,   420, 216, 52, 28, FontNormal());
 
-    m_editHex = mkEdit(IDC_CP_HEX, 208, 216, 96, 28, m_fontMono);
-    m_editR   = mkEdit(IDC_CP_R,   312, 216, 48, 28, m_font);
-    m_editG   = mkEdit(IDC_CP_G,   366, 216, 48, 28, m_font);
-    m_editB   = mkEdit(IDC_CP_B,   420, 216, 52, 28, m_font);
+    // "기본값 / 색상 없음" 과 스포이트 버튼은 직접 그리므로 글자를 비워 둔다
+    AddButton(IDC_CP_BTN_DEFAULT,   L"",     Sc(16),  Sc(266), Sc(160), Sc(28));
+    AddButton(IDC_CP_BTN_EYEDROP,   L"",     Sc(240), Sc(182), Sc(24),  Sc(24));
+    AddButton(IDC_CP_BTN_ADDCUSTOM, L"추가", Sc(208), Sc(266), Sc(60),  Sc(28));
+    AddButton(IDC_CP_BTN_OK,        L"확인", Sc(344), Sc(266), Sc(60),  Sc(28));
+    AddButton(IDC_CP_BTN_CANCEL,    L"취소", Sc(412), Sc(266), Sc(60),  Sc(28));
 
-    auto mkBtn = [&](int id, const wchar_t* txt, int x, int y, int w, int h) {
-        HWND b = CreateWindowExW(0, L"BUTTON", txt,
-            WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_OWNERDRAW,
-            x, y, w, h, m_hwnd, reinterpret_cast<HMENU>((INT_PTR)id), hInst, nullptr);
-        SendMessageW(b, WM_SETFONT, (WPARAM)m_font, TRUE);
-        AttachFlatButtonHover(b);
-        return b;
-    };
+    UpdateInputsFromColor();
+}
 
-    m_btnDefault    = mkBtn(IDC_CP_BTN_DEFAULT,   L"기본값 / 색상 없음", 16,  266, 160, 28);
-    m_btnEyedropper = mkBtn(IDC_CP_BTN_EYEDROP,   L"",                   240, 182, 24,  24);
-    m_btnAddCustom  = mkBtn(IDC_CP_BTN_ADDCUSTOM, L"추가",               208, 266, 60,  28);
-    m_btnOk         = mkBtn(IDC_CP_BTN_OK,        L"확인",               344, 266, 60,  28);
-    m_btnCancel     = mkBtn(IDC_CP_BTN_CANCEL,    L"취소",               412, 266, 60,  28);
+void ColorPickerDialog::OnDestroyResources() {
+    if (m_svBmp) { DeleteObject(m_svBmp); m_svBmp = nullptr; }
+    if (m_hueBmp) { DeleteObject(m_hueBmp); m_hueBmp = nullptr; }
+    m_svHue = -1.0;
 }
 
 void ColorPickerDialog::SetRgb(COLORREF col, bool updateInputs) {
@@ -218,8 +143,8 @@ void ColorPickerDialog::SetRgb(COLORREF col, bool updateInputs) {
 
 void ColorPickerDialog::SetHsv(double h, double s, double v, bool updateInputs) {
     m_h = std::fmod(h + 360.0, 360.0);
-    m_s = std::max(0.0, std::min(1.0, s));
-    m_v = std::max(0.0, std::min(1.0, v));
+    m_s = (std::max)(0.0, (std::min)(1.0, s));
+    m_v = (std::max)(0.0, (std::min)(1.0, v));
     m_color = HsvToRgb(m_h, m_s, m_v);
     if (updateInputs) UpdateInputsFromColor();
     if (m_hwnd) InvalidateRect(m_hwnd, nullptr, FALSE);
@@ -263,7 +188,7 @@ void ColorPickerDialog::UpdateColorFromRgb() {
     auto readComp = [](HWND e) -> int {
         wchar_t buf[16] = {};
         GetWindowTextW(e, buf, 16);
-        try { return std::max(0, std::min(255, std::stoi(buf))); } catch (...) { return 0; }
+        try { return (std::max)(0, (std::min)(255, std::stoi(buf))); } catch (...) { return 0; }
     };
     int r = readComp(m_editR);
     int g = readComp(m_editG);
@@ -283,8 +208,9 @@ void ColorPickerDialog::RebuildSvBitmap() {
     if (m_svBmp) { DeleteObject(m_svBmp); m_svBmp = nullptr; }
     m_svHue = m_h;
 
-    int w = kSvRect.right - kSvRect.left;
-    int h = kSvRect.bottom - kSvRect.top;
+    RECT sv = SvRect();
+    int w = sv.right - sv.left;
+    int h = sv.bottom - sv.top;
     BITMAPINFO bmi = {};
     bmi.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
     bmi.bmiHeader.biWidth = w;
@@ -314,385 +240,332 @@ void ColorPickerDialog::RebuildSvBitmap() {
     }
 }
 
-void ColorPickerDialog::PaintAll(HDC hdc) {
-    RECT rc = { 0, 0, kClientW, kClientH };
-    HDC memDC = CreateCompatibleDC(hdc);
-    HBITMAP bmp = CreateCompatibleBitmap(hdc, kClientW, kClientH);
-    HBITMAP oldBmp = (HBITMAP)SelectObject(memDC, bmp);
+// Hue 막대는 색이 바뀌어도 모양이 같으므로 한 번만 만든다 (예전에는 그릴 때마다 펜을 열 몇 백 개씩 만들었다)
+void ColorPickerDialog::EnsureHueBitmap() {
+    if (m_hueBmp) return;
+    RECT hr = HueRect();
+    int w = hr.right - hr.left;
+    int h = hr.bottom - hr.top;
+    BITMAPINFO bmi = {};
+    bmi.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
+    bmi.bmiHeader.biWidth = w;
+    bmi.bmiHeader.biHeight = -h;
+    bmi.bmiHeader.biPlanes = 1;
+    bmi.bmiHeader.biBitCount = 32;
+    bmi.bmiHeader.biCompression = BI_RGB;
+    DWORD* bits = nullptr;
+    HDC screenDC = GetDC(nullptr);
+    m_hueBmp = CreateDIBSection(screenDC, &bmi, DIB_RGB_COLORS, reinterpret_cast<void**>(&bits), nullptr, 0);
+    ReleaseDC(nullptr, screenDC);
+    if (!m_hueBmp || !bits) return;
+    for (int x = 0; x < w; ++x) {
+        COLORREF col = HsvToRgb((double)x / (w - 1) * 360.0, 1.0, 1.0);
+        DWORD px = (0xFFu << 24) | ((DWORD)GetRValue(col) << 16) | ((DWORD)GetGValue(col) << 8) | (DWORD)GetBValue(col);
+        for (int y = 0; y < h; ++y) bits[y * w + x] = px;
+    }
+}
 
-    ThemeColors c = GetThemeColors(m_theme);
-    HBRUSH bgBr = CreateSolidBrush(c.bgPanel);
-    FillRect(memDC, &rc, bgBr);
-    DeleteObject(bgBr);
+void ColorPickerDialog::OnPaintContent(HDC hdc, const RECT& content) {
+    const ThemeColors& c = Colors();
 
     HPEN bPen = CreatePen(PS_SOLID, 1, c.border);
-    HPEN oldPen = (HPEN)SelectObject(memDC, bPen);
-    HBRUSH oldBr = (HBRUSH)SelectObject(memDC, GetStockObject(NULL_BRUSH));
-    MoveToEx(memDC, 192, 8, nullptr);
-    LineTo(memDC, 192, kClientH - 8);
+    HPEN oldPen = (HPEN)SelectObject(hdc, bPen);
+    HBRUSH oldBr = (HBRUSH)SelectObject(hdc, GetStockObject(NULL_BRUSH));
 
-    // Preset swatches (35, flat rectangles)
+    // 세로 구분선 / 왼쪽 구분선
+    MoveToEx(hdc, Sc(192), Sc(8), nullptr);
+    LineTo(hdc, Sc(192), content.bottom - Sc(8));
+    MoveToEx(hdc, Sc(16), Sc(18 + 196), nullptr);
+    LineTo(hdc, Sc(176), Sc(18 + 196));
+
+    // 견본 하나를 그리는 도우미 (선택되면 굵은 테두리)
+    auto swatch = [&](const RECT& r, HBRUSH fill, bool selected, int penStyle) {
+        HPEN p = CreatePen(penStyle, selected ? 2 : 1, selected ? c.textPrimary : c.border);
+        HPEN op = (HPEN)SelectObject(hdc, p);
+        HBRUSH ob = (HBRUSH)SelectObject(hdc, fill);
+        Rectangle(hdc, r.left, r.top, r.right, r.bottom);
+        SelectObject(hdc, ob);
+        SelectObject(hdc, op);
+        DeleteObject(p);
+    };
+
     for (int i = 0; i < 35; ++i) {
-        RECT sr = GetPresetRect(i);
         HBRUSH sb = CreateSolidBrush(kPresets[i]);
-        bool isSel = (kPresets[i] == m_color);
-        HPEN sp = CreatePen(PS_SOLID, isSel ? 2 : 1, isSel ? c.textPrimary : c.border);
-        SelectObject(memDC, sb);
-        SelectObject(memDC, sp);
-        Rectangle(memDC, sr.left, sr.top, sr.right, sr.bottom);
+        swatch(PresetRect(i), sb, kPresets[i] == m_color, PS_SOLID);
         DeleteObject(sb);
-        DeleteObject(sp);
     }
-
-    // Left divider
-    SelectObject(memDC, bPen);
-    MoveToEx(memDC, 16, 18 + 196, nullptr);
-    LineTo(memDC, 176, 18 + 196);
-
-    // Custom swatches (5, flat rectangles)
     for (int i = 0; i < 5; ++i) {
-        RECT cr = GetCustomRect(i);
         if (g_customHas[i]) {
             HBRUSH cb = CreateSolidBrush(g_customColors[i]);
-            bool isSel = (g_customColors[i] == m_color);
-            HPEN cp = CreatePen(PS_SOLID, isSel ? 2 : 1, isSel ? c.textPrimary : c.border);
-            SelectObject(memDC, cb);
-            SelectObject(memDC, cp);
-            Rectangle(memDC, cr.left, cr.top, cr.right, cr.bottom);
+            swatch(CustomRect(i), cb, g_customColors[i] == m_color, PS_SOLID);
             DeleteObject(cb);
-            DeleteObject(cp);
         } else {
             HBRUSH cb = CreateSolidBrush(c.bgControl);
-            HPEN cp = CreatePen(PS_DOT, 1, c.border);
-            SelectObject(memDC, cb);
-            SelectObject(memDC, cp);
-            SetBkColor(memDC, c.bgPanel);
-            Rectangle(memDC, cr.left, cr.top, cr.right, cr.bottom);
+            swatch(CustomRect(i), cb, false, PS_DOT);
             DeleteObject(cb);
-            DeleteObject(cp);
         }
     }
 
-    // SV Gradient Box
+    // 채도/명도 사각형
+    RECT sv = SvRect();
     RebuildSvBitmap();
     if (m_svBmp) {
-        HDC svDC = CreateCompatibleDC(memDC);
+        HDC svDC = CreateCompatibleDC(hdc);
         HBITMAP oldSv = (HBITMAP)SelectObject(svDC, m_svBmp);
-        BitBlt(memDC, kSvRect.left, kSvRect.top,
-            kSvRect.right - kSvRect.left, kSvRect.bottom - kSvRect.top,
-            svDC, 0, 0, SRCCOPY);
+        BitBlt(hdc, sv.left, sv.top, sv.right - sv.left, sv.bottom - sv.top, svDC, 0, 0, SRCCOPY);
         SelectObject(svDC, oldSv);
         DeleteDC(svDC);
     }
-    SelectObject(memDC, bPen);
-    SelectObject(memDC, GetStockObject(NULL_BRUSH));
-    Rectangle(memDC, kSvRect.left, kSvRect.top, kSvRect.right, kSvRect.bottom);
+    Rectangle(hdc, sv.left, sv.top, sv.right, sv.bottom);
 
-    // SV Handle
-    int svX = kSvRect.left + (int)std::lround(m_s * (kSvRect.right - kSvRect.left - 1));
-    int svY = kSvRect.top + (int)std::lround((1.0 - m_v) * (kSvRect.bottom - kSvRect.top - 1));
-    HPEN wPen = CreatePen(PS_SOLID, 2, RGB(255, 255, 255));
-    HPEN kPen = CreatePen(PS_SOLID, 1, RGB(0, 0, 0));
-    SelectObject(memDC, wPen);
-    Ellipse(memDC, svX - 6, svY - 6, svX + 7, svY + 7);
-    SelectObject(memDC, kPen);
-    Ellipse(memDC, svX - 5, svY - 5, svX + 6, svY + 6);
-    DeleteObject(wPen);
-    DeleteObject(kPen);
+    // 채도/명도 핸들
+    int svX = sv.left + (int)std::lround(m_s * (sv.right - sv.left - 1));
+    int svY = sv.top + (int)std::lround((1.0 - m_v) * (sv.bottom - sv.top - 1));
+    {
+        HPEN wPen = CreatePen(PS_SOLID, 2, RGB(255, 255, 255));
+        HPEN kPen = CreatePen(PS_SOLID, 1, RGB(0, 0, 0));
+        HPEN op = (HPEN)SelectObject(hdc, wPen);
+        Ellipse(hdc, svX - Sc(6), svY - Sc(6), svX + Sc(7), svY + Sc(7));
+        SelectObject(hdc, kPen);
+        Ellipse(hdc, svX - Sc(5), svY - Sc(5), svX + Sc(6), svY + Sc(6));
+        SelectObject(hdc, op);
+        DeleteObject(wPen);
+        DeleteObject(kPen);
+    }
 
-    // Preview Swatch (24x24 at 208, 182)
-    RECT prevRc = { 208, 182, 232, 206 };
-    HBRUSH prevBr = CreateSolidBrush(m_color);
-    SelectObject(memDC, prevBr);
-    SelectObject(memDC, bPen);
-    Rectangle(memDC, prevRc.left, prevRc.top, prevRc.right, prevRc.bottom);
-    DeleteObject(prevBr);
+    // 현재 색 미리보기
+    {
+        RECT pv = { Sc(208), Sc(182), Sc(232), Sc(206) };
+        HBRUSH pb = CreateSolidBrush(m_color);
+        HBRUSH ob = (HBRUSH)SelectObject(hdc, pb);
+        Rectangle(hdc, pv.left, pv.top, pv.right, pv.bottom);
+        SelectObject(hdc, ob);
+        DeleteObject(pb);
+    }
 
-    // Hue Slider (182x12 at 290, 196)
-    int hw = kHueRect.right - kHueRect.left;
-    for (int x = 0; x < hw; ++x) {
-        double hue = (double)x / (hw - 1) * 360.0;
-        HPEN hp = CreatePen(PS_SOLID, 1, HsvToRgb(hue, 1.0, 1.0));
-        SelectObject(memDC, hp);
-        MoveToEx(memDC, kHueRect.left + x, kHueRect.top, nullptr);
-        LineTo(memDC, kHueRect.left + x, kHueRect.bottom);
+    // Hue 막대 (캐시된 비트맵)
+    RECT hr = HueRect();
+    int hw = hr.right - hr.left;
+    EnsureHueBitmap();
+    if (m_hueBmp) {
+        HDC hd = CreateCompatibleDC(hdc);
+        HBITMAP oh = (HBITMAP)SelectObject(hd, m_hueBmp);
+        BitBlt(hdc, hr.left, hr.top, hw, hr.bottom - hr.top, hd, 0, 0, SRCCOPY);
+        SelectObject(hd, oh);
+        DeleteDC(hd);
+    }
+    Rectangle(hdc, hr.left, hr.top, hr.right, hr.bottom);
+
+    int hx = hr.left + (int)std::lround((m_h / 360.0) * (hw - 1));
+    int hy = (hr.top + hr.bottom) / 2;
+    {
+        HBRUSH hb = CreateSolidBrush(HsvToRgb(m_h, 1.0, 1.0));
+        HPEN hp = CreatePen(PS_SOLID, 2, RGB(255, 255, 255));
+        HBRUSH ob = (HBRUSH)SelectObject(hdc, hb);
+        HPEN op = (HPEN)SelectObject(hdc, hp);
+        Ellipse(hdc, hx - Sc(6), hy - Sc(6), hx + Sc(7), hy + Sc(7));
+        SelectObject(hdc, op);
+        SelectObject(hdc, ob);
+        DeleteObject(hb);
         DeleteObject(hp);
     }
-    SelectObject(memDC, bPen);
-    SelectObject(memDC, GetStockObject(NULL_BRUSH));
-    Rectangle(memDC, kHueRect.left, kHueRect.top, kHueRect.right, kHueRect.bottom);
 
-    int hx = kHueRect.left + (int)std::lround((m_h / 360.0) * (hw - 1));
-    int hy = (kHueRect.top + kHueRect.bottom) / 2;
-    HBRUSH hBr = CreateSolidBrush(HsvToRgb(m_h, 1.0, 1.0));
-    HPEN hwPen = CreatePen(PS_SOLID, 2, RGB(255, 255, 255));
-    SelectObject(memDC, hBr);
-    SelectObject(memDC, hwPen);
-    Ellipse(memDC, hx - 6, hy - 6, hx + 7, hy + 7);
-    DeleteObject(hBr);
-    DeleteObject(hwPen);
-
-    // Input boxes flat borders
-    HBRUSH eb = CreateSolidBrush(c.bgControl);
-    HPEN hexPen = CreatePen(PS_SOLID, 1, c.textSecondary);
-    SelectObject(memDC, eb);
-    SelectObject(memDC, hexPen);
-    Rectangle(memDC, 208, 216, 304, 244);
-    SelectObject(memDC, bPen);
-    Rectangle(memDC, 312, 216, 360, 244);
-    Rectangle(memDC, 366, 216, 414, 244);
-    Rectangle(memDC, 420, 216, 472, 244);
-    DeleteObject(eb);
-    DeleteObject(hexPen);
-
-    SelectObject(memDC, oldBr);
-    SelectObject(memDC, oldPen);
-    DeleteObject(bPen);
-
-    BitBlt(hdc, 0, 0, kClientW, kClientH, memDC, 0, 0, SRCCOPY);
-    SelectObject(memDC, oldBmp);
-    DeleteObject(bmp);
-    DeleteDC(memDC);
-}
-
-LRESULT CALLBACK ColorPickerDialog::WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
-    ColorPickerDialog* self = nullptr;
-    if (msg == WM_NCCREATE) {
-        auto* cs = reinterpret_cast<CREATESTRUCTW*>(lp);
-        self = reinterpret_cast<ColorPickerDialog*>(cs->lpCreateParams);
-        SetWindowLongPtrW(hwnd, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(self));
-        self->m_hwnd = hwnd;
-    } else {
-        self = reinterpret_cast<ColorPickerDialog*>(GetWindowLongPtrW(hwnd, GWLP_USERDATA));
+    // 입력칸 테두리
+    {
+        HBRUSH eb = CreateSolidBrush(c.bgControl);
+        HPEN hexPen = CreatePen(PS_SOLID, 1, c.textSecondary);
+        HBRUSH ob = (HBRUSH)SelectObject(hdc, eb);
+        HPEN op = (HPEN)SelectObject(hdc, hexPen);
+        Rectangle(hdc, Sc(208), Sc(216), Sc(304), Sc(244));
+        SelectObject(hdc, bPen);
+        Rectangle(hdc, Sc(312), Sc(216), Sc(360), Sc(244));
+        Rectangle(hdc, Sc(366), Sc(216), Sc(414), Sc(244));
+        Rectangle(hdc, Sc(420), Sc(216), Sc(472), Sc(244));
+        SelectObject(hdc, op);
+        SelectObject(hdc, ob);
+        DeleteObject(eb);
+        DeleteObject(hexPen);
     }
-    if (self) return self->HandleMessage(msg, wp, lp);
-    return DefWindowProcW(hwnd, msg, wp, lp);
+
+    SelectObject(hdc, oldBr);
+    SelectObject(hdc, oldPen);
+    DeleteObject(bPen);
 }
 
-LRESULT ColorPickerDialog::HandleMessage(UINT msg, WPARAM wp, LPARAM lp) {
-    ThemeColors c = GetThemeColors(m_theme);
+void ColorPickerDialog::CancelEyedropper() {
+    m_eyedropper = false;
+    ReleaseCapture();
+    SetCursor(LoadCursorW(nullptr, IDC_ARROW));
+}
+
+bool ColorPickerDialog::OnKey(UINT vk) {
+    if (vk == VK_ESCAPE) {
+        if (m_eyedropper) { CancelEyedropper(); return true; }
+        OnCloseRequested();
+        return true;
+    }
+    if (vk == VK_RETURN) {
+        if (m_eyedropper) return true;
+        m_isDefault = false;
+        EndModal(IDOK);
+        return true;
+    }
+    return false;
+}
+
+bool ColorPickerDialog::OnMessage(UINT msg, WPARAM wp, LPARAM lp, LRESULT& result) {
+    const ThemeColors& c = Colors();
+    result = 0;
 
     switch (msg) {
-    case WM_ERASEBKGND:
-        return 1;
-    case WM_PAINT: {
-        PAINTSTRUCT ps;
-        HDC hdc = BeginPaint(m_hwnd, &ps);
-        PaintAll(hdc);
-        EndPaint(m_hwnd, &ps);
-        return 0;
-    }
-    case WM_CTLCOLOREDIT: {
-        HDC hdc = (HDC)wp;
-        SetTextColor(hdc, c.textPrimary);
-        SetBkColor(hdc, c.bgControl);
-        return (LRESULT)m_editBrush;
-    }
     case WM_DRAWITEM: {
         auto* dis = reinterpret_cast<DRAWITEMSTRUCT*>(lp);
-        if (!dis || dis->CtlType != ODT_BUTTON) break;
+        if (!dis || dis->CtlType != ODT_BUTTON) return false;
 
         if (dis->CtlID == IDC_CP_BTN_EYEDROP) {
-            DrawFlatButtonBase(dis, m_theme, false, false, false);
+            DrawFlatButtonBase(dis, Theme(), false, false, false);
             int cx = (dis->rcItem.left + dis->rcItem.right) / 2;
             int cy = (dis->rcItem.top + dis->rcItem.bottom) / 2;
             HPEN ip = CreatePen(PS_SOLID, 1, c.textPrimary);
             HPEN oip = (HPEN)SelectObject(dis->hDC, ip);
-            MoveToEx(dis->hDC, cx - 5, cy + 5, nullptr);
-            LineTo(dis->hDC, cx + 3, cy - 3);
-            MoveToEx(dis->hDC, cx + 1, cy - 5, nullptr);
-            LineTo(dis->hDC, cx + 5, cy - 1);
-            MoveToEx(dis->hDC, cx + 3, cy - 3, nullptr);
-            LineTo(dis->hDC, cx + 5, cy - 5);
+            MoveToEx(dis->hDC, cx - Sc(5), cy + Sc(5), nullptr);
+            LineTo(dis->hDC, cx + Sc(3), cy - Sc(3));
+            MoveToEx(dis->hDC, cx + Sc(1), cy - Sc(5), nullptr);
+            LineTo(dis->hDC, cx + Sc(5), cy - Sc(1));
+            MoveToEx(dis->hDC, cx + Sc(3), cy - Sc(3), nullptr);
+            LineTo(dis->hDC, cx + Sc(5), cy - Sc(5));
             SelectObject(dis->hDC, oip);
             DeleteObject(ip);
-        } else if (dis->CtlID == IDC_CP_BTN_DEFAULT) {
-            DrawFlatButtonBase(dis, m_theme, false, false, false);
-            int sy = (dis->rcItem.top + dis->rcItem.bottom) / 2 - 7;
-            RECT sw = { dis->rcItem.left + 14, sy, dis->rcItem.left + 28, sy + 14 };
+            result = TRUE;
+            return true;
+        }
+        if (dis->CtlID == IDC_CP_BTN_DEFAULT) {
+            DrawFlatButtonBase(dis, Theme(), false, false, false);   // 배경 + 테두리 (글자는 비어 있음)
+
+            int sy = (dis->rcItem.top + dis->rcItem.bottom) / 2 - Sc(7);
+            RECT sw = { dis->rcItem.left + Sc(14), sy, dis->rcItem.left + Sc(28), sy + Sc(14) };
             HBRUSH sb = CreateSolidBrush(c.bgEditor);
             HPEN sp = CreatePen(PS_SOLID, 1, c.textSecondary);
             HBRUSH oldB = (HBRUSH)SelectObject(dis->hDC, sb);
             HPEN oldP = (HPEN)SelectObject(dis->hDC, sp);
             Rectangle(dis->hDC, sw.left, sw.top, sw.right, sw.bottom);
-            SelectObject(dis->hDC, oldB);
-            SelectObject(dis->hDC, oldP);
-            DeleteObject(sb);
-            DeleteObject(sp);
-
             HPEN rp = CreatePen(PS_SOLID, 1, RGB(220, 60, 60));
-            oldP = (HPEN)SelectObject(dis->hDC, rp);
+            SelectObject(dis->hDC, rp);
             MoveToEx(dis->hDC, sw.left + 1, sw.bottom - 2, nullptr);
             LineTo(dis->hDC, sw.right - 1, sw.top + 1);
             SelectObject(dis->hDC, oldP);
-            DeleteObject(rp);
+            SelectObject(dis->hDC, oldB);
+            DeleteObject(sb); DeleteObject(sp); DeleteObject(rp);
 
-            // Re-draw full text cleanly over DrawFlatButtonBase
+            HFONT of = (HFONT)SelectObject(dis->hDC, FontNormal());
             SetBkMode(dis->hDC, TRANSPARENT);
             SetTextColor(dis->hDC, c.textPrimary);
-            // Clear text area drawn by DrawFlatButtonBase first?
-            // Instead draw flat base without text by filling and framing directly:
-            bool hover = GetPropW(dis->hwndItem, L"OPN_HOVER") != nullptr;
-            bool pressed = (dis->itemState & ODS_SELECTED) != 0;
-            COLORREF bg = pressed ? c.closeHoverBg : (hover ? c.bgTabHover : c.bgControl);
-            HBRUSH bgB = CreateSolidBrush(bg);
-            FillRect(dis->hDC, &dis->rcItem, bgB);
-            DeleteObject(bgB);
-            HPEN frP = CreatePen(PS_SOLID, 1, c.border);
-            oldP = (HPEN)SelectObject(dis->hDC, frP);
-            oldB = (HBRUSH)SelectObject(dis->hDC, GetStockObject(NULL_BRUSH));
-            Rectangle(dis->hDC, dis->rcItem.left, dis->rcItem.top, dis->rcItem.right, dis->rcItem.bottom);
-            SelectObject(dis->hDC, oldB);
-            SelectObject(dis->hDC, oldP);
-            DeleteObject(frP);
-
-            HBRUSH sb2 = CreateSolidBrush(c.bgEditor);
-            HPEN sp2 = CreatePen(PS_SOLID, 1, c.textSecondary);
-            oldB = (HBRUSH)SelectObject(dis->hDC, sb2);
-            oldP = (HPEN)SelectObject(dis->hDC, sp2);
-            Rectangle(dis->hDC, sw.left, sw.top, sw.right, sw.bottom);
-            SelectObject(dis->hDC, oldB);
-            SelectObject(dis->hDC, oldP);
-            DeleteObject(sb2);
-            DeleteObject(sp2);
-
-            HPEN rp2 = CreatePen(PS_SOLID, 1, RGB(220, 60, 60));
-            oldP = (HPEN)SelectObject(dis->hDC, rp2);
-            MoveToEx(dis->hDC, sw.left + 1, sw.bottom - 2, nullptr);
-            LineTo(dis->hDC, sw.right - 1, sw.top + 1);
-            SelectObject(dis->hDC, oldP);
-            DeleteObject(rp2);
-
-            RECT tr = { dis->rcItem.left + 34, dis->rcItem.top, dis->rcItem.right - 6, dis->rcItem.bottom };
+            RECT tr = { dis->rcItem.left + Sc(34), dis->rcItem.top, dis->rcItem.right - Sc(6), dis->rcItem.bottom };
             DrawTextW(dis->hDC, L"기본값 / 색상 없음", -1, &tr, DT_LEFT | DT_VCENTER | DT_SINGLELINE);
-        } else {
-            bool isPrimary = (dis->CtlID == IDC_CP_BTN_OK);
-            DrawFlatButtonBase(dis, m_theme, isPrimary, false, false);
+            SelectObject(dis->hDC, of);
+            result = TRUE;
+            return true;
         }
-        return TRUE;
+        return false;     // 확인/취소/추가 는 기반 클래스의 기본 플랫 버튼
     }
+
     case WM_LBUTTONDOWN: {
-        POINT pt = { GET_X_LPARAM(lp), GET_Y_LPARAM(lp) };
-        if (m_eyedropper) {
-            POINT spt = pt;
+        if (m_eyedropper) {                                   // 화면 아무 곳이나 찍어서 색을 가져온다
+            POINT spt = { GET_X_LPARAM(lp), GET_Y_LPARAM(lp) };
             ClientToScreen(m_hwnd, &spt);
-            HDC sc = GetDC(nullptr);
-            COLORREF picked = GetPixel(sc, spt.x, spt.y);
-            ReleaseDC(nullptr, sc);
-            m_eyedropper = false;
-            ReleaseCapture();
-            SetCursor(LoadCursorW(nullptr, IDC_ARROW));
+            HDC sdc = GetDC(nullptr);
+            COLORREF picked = GetPixel(sdc, spt.x, spt.y);
+            ReleaseDC(nullptr, sdc);
+            CancelEyedropper();
             if (picked != CLR_INVALID) SetRgb(picked);
-            return 0;
+            return true;
         }
+        POINT pt = ContentPoint(lp);
         for (int i = 0; i < 35; ++i) {
-            RECT r = GetPresetRect(i);
-            if (PtInRect(&r, pt)) {
-                SetRgb(kPresets[i]);
-                return 0;
-            }
+            RECT r = PresetRect(i);
+            if (PtInRect(&r, pt)) { SetRgb(kPresets[i]); return true; }
         }
         for (int i = 0; i < 5; ++i) {
-            RECT r = GetCustomRect(i);
-            if (PtInRect(&r, pt) && g_customHas[i]) {
-                SetRgb(g_customColors[i]);
-                return 0;
-            }
+            RECT r = CustomRect(i);
+            if (g_customHas[i] && PtInRect(&r, pt)) { SetRgb(g_customColors[i]); return true; }
         }
-        if (PtInRect(&kSvRect, pt)) {
+        RECT sv = SvRect();
+        if (PtInRect(&sv, pt)) {
             m_dragSv = true;
             SetCapture(m_hwnd);
-            double s = (double)(pt.x - kSvRect.left) / (kSvRect.right - kSvRect.left - 1);
-            double v = 1.0 - (double)(pt.y - kSvRect.top) / (kSvRect.bottom - kSvRect.top - 1);
+            double s = (double)(pt.x - sv.left) / (sv.right - sv.left - 1);
+            double v = 1.0 - (double)(pt.y - sv.top) / (sv.bottom - sv.top - 1);
             SetHsv(m_h, s, v);
-            return 0;
+            return true;
         }
-        if (PtInRect(&kHueRect, pt) || (pt.x >= kHueRect.left && pt.x <= kHueRect.right && pt.y >= kHueRect.top - 4 && pt.y <= kHueRect.bottom + 4)) {
+        RECT hr = HueRect();
+        int slack = Sc(4);
+        if (pt.x >= hr.left && pt.x <= hr.right && pt.y >= hr.top - slack && pt.y <= hr.bottom + slack) {
             m_dragHue = true;
             SetCapture(m_hwnd);
-            double h = (double)(pt.x - kHueRect.left) / (kHueRect.right - kHueRect.left - 1) * 360.0;
+            double h = (double)(pt.x - hr.left) / (hr.right - hr.left - 1) * 360.0;
             SetHsv(h, m_s, m_v);
-            return 0;
+            return true;
         }
-        return 0;
+        return true;
     }
+
     case WM_MOUSEMOVE: {
-        POINT pt = { GET_X_LPARAM(lp), GET_Y_LPARAM(lp) };
+        POINT pt = ContentPoint(lp);
         if (m_dragSv) {
-            int cx = std::max((int)kSvRect.left, std::min((int)kSvRect.right - 1, (int)pt.x));
-            int cy = std::max((int)kSvRect.top, std::min((int)kSvRect.bottom - 1, (int)pt.y));
-            double s = (double)(cx - kSvRect.left) / (kSvRect.right - kSvRect.left - 1);
-            double v = 1.0 - (double)(cy - kSvRect.top) / (kSvRect.bottom - kSvRect.top - 1);
+            RECT sv = SvRect();
+            int cx = (std::max)((int)sv.left, (std::min)((int)sv.right - 1, (int)pt.x));
+            int cy = (std::max)((int)sv.top, (std::min)((int)sv.bottom - 1, (int)pt.y));
+            double s = (double)(cx - sv.left) / (sv.right - sv.left - 1);
+            double v = 1.0 - (double)(cy - sv.top) / (sv.bottom - sv.top - 1);
             SetHsv(m_h, s, v);
-            return 0;
+            return true;
         }
         if (m_dragHue) {
-            int cx = std::max((int)kHueRect.left, std::min((int)kHueRect.right - 1, (int)pt.x));
-            double h = (double)(cx - kHueRect.left) / (kHueRect.right - kHueRect.left - 1) * 360.0;
+            RECT hr = HueRect();
+            int cx = (std::max)((int)hr.left, (std::min)((int)hr.right - 1, (int)pt.x));
+            double h = (double)(cx - hr.left) / (hr.right - hr.left - 1) * 360.0;
             SetHsv(h, m_s, m_v);
-            return 0;
+            return true;
         }
-        return 0;
+        return false;
     }
+
     case WM_LBUTTONUP:
         if (m_dragSv || m_dragHue) {
             m_dragSv = false;
             m_dragHue = false;
             ReleaseCapture();
+            return true;
         }
-        return 0;
+        return false;
+
     case WM_COMMAND: {
         int id = LOWORD(wp);
         int code = HIWORD(wp);
         if (code == EN_CHANGE) {
             if (id == IDC_CP_HEX) UpdateColorFromHex();
             else if (id == IDC_CP_R || id == IDC_CP_G || id == IDC_CP_B) UpdateColorFromRgb();
-            return 0;
+            return true;
         }
-        if (id == IDC_CP_BTN_DEFAULT) {
-            m_isDefault = true;
-            m_accepted = true;
-            m_closed = true;
-            return 0;
-        }
+        if (id == IDC_CP_BTN_DEFAULT) { m_isDefault = true; EndModal(IDOK); return true; }
         if (id == IDC_CP_BTN_EYEDROP) {
             m_eyedropper = true;
             SetCapture(m_hwnd);
             SetCursor(LoadCursorW(nullptr, IDC_CROSS));
-            return 0;
+            return true;
         }
         if (id == IDC_CP_BTN_ADDCUSTOM) {
             g_customColors[g_customNext] = m_color;
             g_customHas[g_customNext] = true;
             g_customNext = (g_customNext + 1) % 5;
             InvalidateRect(m_hwnd, nullptr, FALSE);
-            return 0;
+            return true;
         }
-        if (id == IDC_CP_BTN_OK) {
-            m_isDefault = false;
-            m_accepted = true;
-            m_closed = true;
-            return 0;
-        }
-        if (id == IDC_CP_BTN_CANCEL) {
-            m_accepted = false;
-            m_closed = true;
-            return 0;
-        }
-        return 0;
+        if (id == IDC_CP_BTN_OK) { m_isDefault = false; EndModal(IDOK); return true; }
+        if (id == IDC_CP_BTN_CANCEL) { EndModal(IDCANCEL); return true; }
+        return false;
     }
-    case WM_CLOSE:
-        m_accepted = false;
-        m_closed = true;
-        return 0;
-    case WM_DESTROY:
-        if (m_svBmp) { DeleteObject(m_svBmp); m_svBmp = nullptr; }
-        if (m_font) { DeleteObject(m_font); m_font = nullptr; }
-        if (m_fontBold) { DeleteObject(m_fontBold); m_fontBold = nullptr; }
-        if (m_fontMono) { DeleteObject(m_fontMono); m_fontMono = nullptr; }
-        if (m_bgBrush) { DeleteObject(m_bgBrush); m_bgBrush = nullptr; }
-        if (m_editBrush) { DeleteObject(m_editBrush); m_editBrush = nullptr; }
-        return 0;
     }
-    return DefWindowProcW(m_hwnd, msg, wp, lp);
+    return false;
 }

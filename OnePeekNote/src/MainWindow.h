@@ -43,6 +43,28 @@ private:
     int ComputeGutterIconWidth() const;
     int ComputeLineGutterWidth() const;
     void DrawToolbarIcon(const DRAWITEMSTRUCT* dis);
+    // --- 문서별 에디터 / 위치표(앵커) ---
+    HWND CreateMainEditorWindow();
+    void EnsureDocEditor(int index);
+    void DestroyDocEditor(DocumentData& d);
+    void DestroyAllEditors();
+    void SyncDocRtf(DocumentData& d);
+    void SyncAllDocRtf();
+    void BindAnchors(DocumentData& d);
+    void SyncAnchors(bool refreshUi);
+    void ScheduleAnchorSync();
+    void MarkDocDirtyRange(DocumentData& doc, long minCp, long maxCp);
+    long ParagraphStartCp(long cp) const;
+    std::wstring ParagraphTextAtCp(long cp) const;
+    long ParagraphNumberAtCp(long cp) const;
+    long EntryCp(const Anchor& a, long fallback) const;
+    void JumpToCp(long cp, bool focusEditor = true);
+    bool ConfirmCloseDoc(int index);
+    bool SaveDocAt(int index, bool saveAs);
+    void RemoveDocAt(int index);
+    void DoAutoSave();
+    void InvalidateMinimapCache();
+    void OnDpiInit();
     void SyncMainScrollbar();
     void SyncRefScrollbar();
     void SyncTocScrollbar();
@@ -64,16 +86,12 @@ private:
     void RefreshTocList();
     void RefreshMemoList();
     void RefreshRefPanel();
-    std::wstring GetEditorLineText(int lineIdx) const;
-    void UpdateTocPreview(TocEntry& entry, int nextBookmarkLine) const;
-    void SyncTocOnEdit();
+    void UpdateTocPreview(TocEntry& entry, long nextBookmarkCp) const;
     void ShowBookmarkMenu(const RECT& btnRect);
     void ShowMemoMenu(const RECT& btnRect);
     void SyncMemoScrollWithEditor();
     void UpdateMemoHighlights();
-    void SyncLineIndicesAfterRelayout();
     void PaintMemoOverlay(HDC hdc);
-    void JumpToEditorLine(int targetLine, bool focusEditor = true);
     void PaintMinimap(HDC hdc);
     void ScrollEditorFromMinimapY(int y);
     void PositionMemoEdit();
@@ -96,6 +114,7 @@ private:
     void CmdNavigateBookmark(bool next);
     void CmdAddMemo();
     void CmdOpenSettings();
+    int ShowFlatMessageBox(HWND hParent, const wchar_t* text, const wchar_t* caption, UINT type);
     void ShowFileMenu();
 
     // Reference tab management
@@ -223,4 +242,13 @@ private:
     int m_lastGutterDigits = 3;
     int m_prevLineCount = 1;
     bool m_suppressChange = false;
+
+    // 성능: 미니맵 비트맵 캐시, 타이머
+    HBITMAP m_mapCache = nullptr;
+    int m_mapCacheW = 0, m_mapCacheH = 0;
+    bool m_mapDirty = true;
+    bool m_anchorSyncPending = false;
+    bool m_autoSaveDirty = false;
+    ULONGLONG m_lastEditTick = 0;
+    int m_dpi = 96;
 };

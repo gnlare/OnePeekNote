@@ -1,13 +1,9 @@
-#pragma once
-#ifndef NOMINMAX
-#define NOMINMAX
-#endif
+﻿#pragma once
+// 색상 선택 대화상자 (UiDialog 기반). 앱 코드에 의존하지 않고 ui/ 계층만 사용한다.
 #include <windows.h>
-#include <vector>
-#include <string>
-#include "Theme.h"
+#include "ui/UiDialog.h"
 
-class ColorPickerDialog {
+class ColorPickerDialog : public UiDialog {
 public:
     struct Result {
         bool accepted = false;
@@ -15,45 +11,38 @@ public:
         COLORREF color = RGB(0, 0, 0);
     };
 
+
+    // hInst 는 이전 시그니처 호환용 (사용하지 않음)
     Result ShowModal(HWND hParent, HINSTANCE hInst, AppTheme theme, COLORREF initialColor, bool isBackColor);
 
-private:
-    static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp);
-    LRESULT HandleMessage(UINT msg, WPARAM wp, LPARAM lp);
+protected:
+    void OnCreateControls() override;
+    void OnPaintContent(HDC hdc, const RECT& content) override;
+    bool OnMessage(UINT msg, WPARAM wp, LPARAM lp, LRESULT& result) override;
+    bool OnKey(UINT vk) override;
+    void OnDestroyResources() override;
+    bool IsPrimaryButton(int id) const override;
 
-    void CreateControls(HINSTANCE hInst);
-    void PaintAll(HDC hdc);
+private:
     void RebuildSvBitmap();
+    void EnsureHueBitmap();
     void UpdateInputsFromColor();
     void UpdateColorFromHex();
     void UpdateColorFromRgb();
     void SetRgb(COLORREF col, bool updateInputs = true);
     void SetHsv(double h, double s, double v, bool updateInputs = true);
+    void CancelEyedropper();
 
-    HWND m_hwnd = nullptr;
-    HWND m_parent = nullptr;
-    HINSTANCE m_hInst = nullptr;
-    AppTheme m_theme = AppTheme::Light;
     bool m_isBackColor = false;
-
-    HFONT m_font = nullptr;
-    HFONT m_fontBold = nullptr;
-    HFONT m_fontMono = nullptr;
-    HBRUSH m_bgBrush = nullptr;
-    HBRUSH m_editBrush = nullptr;
 
     HWND m_editHex = nullptr;
     HWND m_editR = nullptr;
     HWND m_editG = nullptr;
     HWND m_editB = nullptr;
-    HWND m_btnDefault = nullptr;
-    HWND m_btnEyedropper = nullptr;
-    HWND m_btnAddCustom = nullptr;
-    HWND m_btnOk = nullptr;
-    HWND m_btnCancel = nullptr;
 
-    HBITMAP m_svBmp = nullptr;
+    HBITMAP m_svBmp = nullptr;      // 현재 색상(Hue)의 채도/명도 사각형 (Hue 가 바뀔 때만 다시 만든다)
     double m_svHue = -1.0;
+    HBITMAP m_hueBmp = nullptr;     // Hue 막대 (한 번만 만들어 재사용)
 
     double m_h = 224.0; // 0..360
     double m_s = 0.82;  // 0..1
@@ -62,13 +51,7 @@ private:
 
     bool m_dragSv = false;
     bool m_dragHue = false;
-    bool m_dragTitle = false;
     bool m_eyedropper = false;
-    POINT m_dragOffset = {};
-
     bool m_suppressEdit = false;
-    bool m_accepted = false;
     bool m_isDefault = false;
-    bool m_closed = false;
 };
-

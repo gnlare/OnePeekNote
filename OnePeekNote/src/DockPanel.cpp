@@ -18,7 +18,7 @@ bool DockPanel::Create(HWND hMainOwner, HINSTANCE hInst, const std::wstring& tit
     wc.style = CS_HREDRAW | CS_VREDRAW;
     RegisterClassExW(&wc);
 
-    m_font = CreateFontW(-13, 0, 0, 0, FW_SEMIBOLD, FALSE, FALSE, FALSE,
+    m_font = CreateFontW(-Sc(13), 0, 0, 0, FW_SEMIBOLD, FALSE, FALSE, FALSE,
         DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY,
         DEFAULT_PITCH | FF_SWISS, L"맑은 고딕");
 
@@ -93,13 +93,13 @@ RECT DockPanel::GetContentRect() const {
     RECT rc = {};
     if (m_hwnd) GetClientRect(m_hwnd, &rc);
     rc.top += m_headerHeight + m_topReserved;
-    if (m_side == DockSide::Left && rc.right > rc.left + 5) rc.right -= 5;
-    else if (m_side == DockSide::Right && rc.right > rc.left + 5) rc.left += 5;
+    if (m_side == DockSide::Left && rc.right > rc.left + Sc(5)) rc.right -= Sc(5);
+    else if (m_side == DockSide::Right && rc.right > rc.left + Sc(5)) rc.left += Sc(5);
     return rc;
 }
 
 void DockPanel::SetSearchVisible(bool visible) {
-    m_topReserved = visible ? 28 : 0;
+    m_topReserved = visible ? Sc(28) : 0;
     if (m_searchChild) {
         ShowWindow(m_searchChild, visible ? SW_SHOW : SW_HIDE);
     }
@@ -112,33 +112,33 @@ void DockPanel::UpdateChildLayout() {
     RECT rc = {};
     GetClientRect(m_hwnd, &rc);
     int w = rc.right - rc.left;
-    m_btnClose = { w - 24, 4, w - 4, m_headerHeight - 4 };
-    m_btnDockToggle = { w - 48, 4, w - 28, m_headerHeight - 4 };
+    m_btnClose = { w - Sc(24), Sc(4), w - Sc(4), m_headerHeight - Sc(4) };
+    m_btnDockToggle = { w - Sc(48), Sc(4), w - Sc(28), m_headerHeight - Sc(4) };
     int nextRight = w - 52;
     if (m_showMenuBtn) {
-        m_btnMenu = { nextRight - 20, 4, nextRight, m_headerHeight - 4 };
-        nextRight -= 24;
+        m_btnMenu = { nextRight - Sc(20), Sc(4), nextRight, m_headerHeight - Sc(4) };
+        nextRight -= Sc(24);
     } else {
         m_btnMenu = {};
     }
     if (m_showFindBtn) {
-        m_btnFind = { nextRight - 20, 4, nextRight, m_headerHeight - 4 };
-        nextRight -= 24;
+        m_btnFind = { nextRight - Sc(20), Sc(4), nextRight, m_headerHeight - Sc(4) };
+        nextRight -= Sc(24);
     } else {
         m_btnFind = {};
     }
     if (m_showAddBtn) {
-        m_btnAdd = { nextRight - 20, 4, nextRight, m_headerHeight - 4 };
-        nextRight -= 24;
+        m_btnAdd = { nextRight - Sc(20), Sc(4), nextRight, m_headerHeight - Sc(4) };
+        nextRight -= Sc(24);
     } else {
         m_btnAdd = {};
     }
     m_titleRight = nextRight;
 
     if (m_searchChild && m_topReserved > 0) {
-        int sx = (m_side == DockSide::Right) ? 9 : 4;
-        int sr = (m_side == DockSide::Left) ? (w - 9) : (w - 4);
-        MoveWindow(m_searchChild, sx, m_headerHeight + 3, std::max(40, sr - sx), 22, TRUE);
+        int sx = (m_side == DockSide::Right) ? Sc(9) : Sc(4);
+        int sr = (m_side == DockSide::Left) ? (w - Sc(9)) : (w - Sc(4));
+        MoveWindow(m_searchChild, sx, m_headerHeight + Sc(3), std::max(Sc(40), sr - sx), Sc(22), TRUE);
     }
 
     if (m_child) {
@@ -167,9 +167,9 @@ void DockPanel::PaintHeader(HDC hdc) {
     SetBkMode(hdc, TRANSPARENT);
     SetTextColor(hdc, c.textPrimary);
 
-    int titleLeft = 8;
+    int titleLeft = Sc(8);
     if (m_iconType != DockIconType::None) {
-        int icx = 14;
+        int icx = Sc(14);
         int icy = m_headerHeight / 2;
         if (m_iconType == DockIconType::Bookmark) {
             HPEN p = CreatePen(PS_SOLID, 1, c.accent);
@@ -213,10 +213,10 @@ void DockPanel::PaintHeader(HDC hdc) {
             DeleteObject(b);
             DeleteObject(p);
         }
-        titleLeft = 24;
+        titleLeft = Sc(24);
     }
 
-    int titleRight = (m_titleRight > titleLeft) ? m_titleRight : (m_btnDockToggle.left - 4);
+    int titleRight = (m_titleRight > titleLeft) ? m_titleRight : (m_btnDockToggle.left - Sc(4));
     RECT titleRc = { titleLeft, 0, titleRight, m_headerHeight };
     DrawTextW(hdc, m_title.c_str(), -1, &titleRc, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
 
@@ -344,8 +344,8 @@ LRESULT DockPanel::HandleMessage(UINT msg, WPARAM wp, LPARAM lp) {
             ScreenToClient(m_hwnd, &pt);
             RECT rc = {};
             GetClientRect(m_hwnd, &rc);
-            bool onEdge = (m_side == DockSide::Left && pt.x >= rc.right - 5) ||
-                          (m_side == DockSide::Right && pt.x <= 5);
+            bool onEdge = (m_side == DockSide::Left && pt.x >= rc.right - Sc(5)) ||
+                          (m_side == DockSide::Right && pt.x <= Sc(5));
             if (onEdge) {
                 SetCursor(LoadCursorW(nullptr, IDC_SIZEWE));
                 return TRUE;
@@ -358,8 +358,8 @@ LRESULT DockPanel::HandleMessage(UINT msg, WPARAM wp, LPARAM lp) {
         RECT rc = {};
         GetClientRect(m_hwnd, &rc);
         if (m_side != DockSide::Floating) {
-            bool onEdge = (m_side == DockSide::Left && pt.x >= rc.right - 5) ||
-                          (m_side == DockSide::Right && pt.x <= 5);
+            bool onEdge = (m_side == DockSide::Left && pt.x >= rc.right - Sc(5)) ||
+                          (m_side == DockSide::Right && pt.x <= Sc(5));
             if (onEdge) {
                 m_resizing = true;
                 GetCursorPos(&m_dragStartScreen);

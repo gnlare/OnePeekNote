@@ -1,6 +1,7 @@
 ﻿#include "DocumentModel.h"
 #include <richedit.h>
 #include <fstream>
+#include <sstream>
 #include <cstdint>
 #include <algorithm>
 #include <cwctype>
@@ -29,7 +30,7 @@ DocumentData::DocumentData() {
 }
 
 // Binary container format (magic "FDOC", version 1)
-static void WriteU32(std::ofstream& ofs, uint32_t v) {
+static void WriteU32(std::ostream& ofs, uint32_t v) {
     ofs.write(reinterpret_cast<const char*>(&v), sizeof(v));
 }
 
@@ -37,7 +38,7 @@ static bool ReadU32(std::ifstream& ifs, uint32_t& v) {
     return (bool)ifs.read(reinterpret_cast<char*>(&v), sizeof(v));
 }
 
-static void WriteString(std::ofstream& ofs, const std::string& s) {
+static void WriteString(std::ostream& ofs, const std::string& s) {
     WriteU32(ofs, (uint32_t)s.size());
     if (!s.empty()) ofs.write(s.data(), s.size());
 }
@@ -51,13 +52,34 @@ static bool ReadString(std::ifstream& ifs, std::string& s) {
     return true;
 }
 
+bool WriteFileAtomic(const std::wstring& path, const std::string& data) {
+    std::wstring tmp = path + L".tmp";
+    HANDLE h = CreateFileW(tmp.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (h == INVALID_HANDLE_VALUE) return false;
+    size_t done = 0;
+    bool ok = true;
+    while (done < data.size()) {
+        DWORD chunk = (DWORD)std::min<size_t>(data.size() - done, 16u * 1024 * 1024);
+        DWORD n = 0;
+        if (!WriteFile(h, data.data() + done, chunk, &n, nullptr) || n == 0) { ok = false; break; }
+        done += n;
+    }
+    if (ok) ok = FlushFileBuffers(h) != FALSE;
+    CloseHandle(h);
+    if (!ok) { DeleteFileW(tmp.c_str()); return false; }
+    if (!MoveFileExW(tmp.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) {
+        DeleteFileW(tmp.c_str());
+        return false;
+    }
+    return true;
+}
+
 bool SaveDocumentToFile(const DocumentData& doc, const std::wstring& path) {
-    std::ofstream ofs(path, std::ios::binary | std::ios::trunc);
-    if (!ofs) return false;
+    std::ostringstream ofs(std::ios::binary);
 
     const char magic[4] = { 'F', 'D', 'O', 'C' };
     ofs.write(magic, 4);
-    WriteU32(ofs, 4); // version 4: includes memo lineIndex
+    WriteU32(ofs, 5); // version 5: 책갈피/메모 위치를 화면 줄 번호 대신 문단 시작 문자 위치(cp)로 저장
 
     // 1. Body RTF
     WriteString(ofs, doc.rtfContent);
@@ -65,7 +87,7 @@ bool SaveDocumentToFile(const DocumentData& doc, const std::wstring& path) {
     // 2. TOC entries
     WriteU32(ofs, (uint32_t)doc.tocEntries.size());
     for (const auto& t : doc.tocEntries) {
-        WriteU32(ofs, (uint32_t)t.lineIndex);
+        WriteU32(ofs, (uint32_t)std::max(0L, t.cp));
         WriteString(ofs, WToUtf8(t.title));
     }
 
@@ -80,17 +102,18 @@ bool SaveDocumentToFile(const DocumentData& doc, const std::wstring& path) {
     WriteU32(ofs, doc.showToc ? 1u : 0u);
     WriteU32(ofs, doc.showRef ? 1u : 0u);
 
-    // 5. Memos & extra view flags (v3/v4)
+    // 5. Memos & extra view flags (v3+)
     WriteU32(ofs, (uint32_t)doc.memos.size());
     for (const auto& m : doc.memos) {
-        WriteU32(ofs, (uint32_t)m.lineIndex);
+        WriteU32(ofs, (uint32_t)std::max(0L, m.cp));
         WriteString(ofs, WToUtf8(m.word));
         WriteString(ofs, WToUtf8(m.content));
     }
     WriteU32(ofs, doc.showMemo ? 1u : 0u);
     WriteU32(ofs, doc.showMinimap ? 1u : 0u);
 
-    return (bool)ofs;
+    if (!ofs) return false;
+    return WriteFileAtomic(path, ofs.str());
 }
 
 bool LoadDocumentFromFile(const std::wstring& path, DocumentData& outDoc) {
@@ -109,7 +132,7 @@ bool LoadDocumentFromFile(const std::wstring& path, DocumentData& outDoc) {
 
     if (magic[0] == 'F' && magic[1] == 'D' && magic[2] == 'O' && magic[3] == 'C') {
         uint32_t ver = 0;
-        if (!ReadU32(ifs, ver) || (ver < 1 || ver > 4)) return false;
+        if (!ReadU32(ifs, ver) || (ver < 1 || ver > 5)) return false;
 
         if (!ReadString(ifs, doc.rtfContent)) return false;
 
@@ -120,7 +143,10 @@ bool LoadDocumentFromFile(const std::wstring& path, DocumentData& outDoc) {
             uint32_t lineIdx = 0;
             std::string titleUtf8;
             if (!ReadU32(ifs, lineIdx) || !ReadString(ifs, titleUtf8)) return false;
-            doc.tocEntries.push_back({ (int)lineIdx, Utf8ToW(titleUtf8) });
+            TocEntry te;
+            te.title = Utf8ToW(titleUtf8);
+            if (ver >= 5) te.cp = (long)lineIdx; else { te.cp = -1; te.legacyLine = (int)lineIdx; }
+            doc.tocEntries.push_back(std::move(te));
         }
 
         uint32_t refCount = 0;
@@ -153,7 +179,12 @@ bool LoadDocumentFromFile(const std::wstring& path, DocumentData& outDoc) {
                     if (ver >= 4 && !ReadU32(ifs, ln)) break;
                     std::string w, c;
                     if (!ReadString(ifs, w) || !ReadString(ifs, c)) break;
-                    doc.memos.push_back({ (int)ln, Utf8ToW(w), Utf8ToW(c), true });
+                    MemoEntry me;
+                    me.word = Utf8ToW(w);
+                    me.content = Utf8ToW(c);
+                    me.expanded = true;
+                    if (ver >= 5) me.cp = (long)ln; else { me.cp = -1; me.legacyLine = (ver >= 4) ? (int)ln : 0; }
+                    doc.memos.push_back(std::move(me));
                 }
             }
             uint32_t sMemo = 0, sMap = 0;
@@ -229,11 +260,10 @@ void SetRichEditRtf(HWND hRichEdit, const std::string& rtf) {
 }
 
 bool SaveSessionToFile(const std::wstring& path, const std::vector<DocumentData>& docs, int activeDoc) {
-    std::ofstream ofs(path, std::ios::binary | std::ios::trunc);
-    if (!ofs) return false;
+    std::ostringstream ofs(std::ios::binary);
     const char magic[4] = { '1', 'P', 'N', 'S' };
     ofs.write(magic, 4);
-    WriteU32(ofs, 4);
+    WriteU32(ofs, 5);
     WriteU32(ofs, (uint32_t)(activeDoc < 0 ? 0 : activeDoc));
     WriteU32(ofs, (uint32_t)docs.size());
     for (const auto& doc : docs) {
@@ -242,7 +272,7 @@ bool SaveSessionToFile(const std::wstring& path, const std::vector<DocumentData>
         WriteString(ofs, doc.rtfContent);
         WriteU32(ofs, (uint32_t)doc.tocEntries.size());
         for (const auto& t : doc.tocEntries) {
-            WriteU32(ofs, (uint32_t)t.lineIndex);
+            WriteU32(ofs, (uint32_t)std::max(0L, t.cp));
             WriteString(ofs, WToUtf8(t.title));
         }
         WriteU32(ofs, (uint32_t)doc.refTabs.size());
@@ -257,7 +287,7 @@ bool SaveSessionToFile(const std::wstring& path, const std::vector<DocumentData>
         WriteU32(ofs, doc.modified ? 1u : 0u);
         WriteU32(ofs, (uint32_t)doc.memos.size());
         for (const auto& m : doc.memos) {
-            WriteU32(ofs, (uint32_t)m.lineIndex);
+            WriteU32(ofs, (uint32_t)std::max(0L, m.cp));
             WriteString(ofs, WToUtf8(m.word));
             WriteString(ofs, WToUtf8(m.content));
         }
@@ -267,7 +297,8 @@ bool SaveSessionToFile(const std::wstring& path, const std::vector<DocumentData>
         WriteU32(ofs, (uint32_t)doc.selStart);
         WriteU32(ofs, (uint32_t)doc.selEnd);
     }
-    return (bool)ofs;
+    if (!ofs) return false;
+    return WriteFileAtomic(path, ofs.str());
 }
 
 bool LoadSessionFromFile(const std::wstring& path, std::vector<DocumentData>& outDocs, int& outActiveDoc) {
@@ -277,7 +308,7 @@ bool LoadSessionFromFile(const std::wstring& path, std::vector<DocumentData>& ou
     if (!ifs.read(magic, 4)) return false;
     if (magic[0] != '1' || magic[1] != 'P' || magic[2] != 'N' || magic[3] != 'S') return false;
     uint32_t ver = 0, active = 0, count = 0;
-    if (!ReadU32(ifs, ver) || (ver < 1 || ver > 4) || !ReadU32(ifs, active) || !ReadU32(ifs, count)) return false;
+    if (!ReadU32(ifs, ver) || (ver < 1 || ver > 5) || !ReadU32(ifs, active) || !ReadU32(ifs, count)) return false;
     if (count == 0 || count > 200) return false;
 
     std::vector<DocumentData> docs;
@@ -300,7 +331,10 @@ bool LoadSessionFromFile(const std::wstring& path, std::vector<DocumentData>& ou
             uint32_t lineIdx = 0;
             std::string titleUtf8;
             if (!ReadU32(ifs, lineIdx) || !ReadString(ifs, titleUtf8)) return false;
-            doc.tocEntries.push_back({ (int)lineIdx, Utf8ToW(titleUtf8) });
+            TocEntry te;
+            te.title = Utf8ToW(titleUtf8);
+            if (ver >= 5) te.cp = (long)lineIdx; else { te.cp = -1; te.legacyLine = (int)lineIdx; }
+            doc.tocEntries.push_back(std::move(te));
         }
 
         uint32_t refCount = 0;
@@ -332,14 +366,19 @@ bool LoadSessionFromFile(const std::wstring& path, std::vector<DocumentData>& ou
                 if (ver >= 3 && !ReadU32(ifs, ln)) return false;
                 std::string w, c;
                 if (!ReadString(ifs, w) || !ReadString(ifs, c)) return false;
-                doc.memos.push_back({ (int)ln, Utf8ToW(w), Utf8ToW(c), true });
+                MemoEntry me;
+                me.word = Utf8ToW(w);
+                me.content = Utf8ToW(c);
+                me.expanded = true;
+                if (ver >= 5) me.cp = (long)ln; else { me.cp = -1; me.legacyLine = (ver >= 3) ? (int)ln : 0; }
+                doc.memos.push_back(std::move(me));
             }
             uint32_t sMemo = 0, sMap = 0;
             if (!ReadU32(ifs, sMemo) || !ReadU32(ifs, sMap)) return false;
             doc.showMemo = (sMemo != 0);
             doc.showMinimap = (sMap != 0);
         }
-        if (ver >= 4) {
+        if (ver >= 4) {   // v5 도 동일 (firstVisibleLine/selStart/selEnd)
             uint32_t fvl = 0, ss = 0, se = 0;
             if (!ReadU32(ifs, fvl) || !ReadU32(ifs, ss) || !ReadU32(ifs, se)) return false;
             doc.firstVisibleLine = (int)fvl;
