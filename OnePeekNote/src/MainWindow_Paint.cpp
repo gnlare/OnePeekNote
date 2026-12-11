@@ -20,7 +20,7 @@ void MainWindow::PaintMemoOverlay(HDC hdc) {
     HPEN oldPen = (HPEN)SelectObject(hdc, bracketPen);
 
     for (const auto& m : memos) {
-        if (m.word.empty() || m.word == L"(메모)") continue;
+        if (m.word.empty() || m.word == L"(메모)" || m.word == L"(memo)") continue;
         long ps = EntryCp(m.anchor, m.cp);
         if (ps > lastCp) continue;                       // 화면 아래
         long pe = ParaEndOf(tom, ps);
@@ -61,7 +61,7 @@ void MainWindow::PaintMemoOverlay(HDC hdc) {
             SendMessageW(m_mainEditor, EM_POSFROMCHAR, (WPARAM)&ptLast, wEnd - 1);
             if (ptLast.y == pt1.y && ptLast.x >= pt1.x) {
                 int charW = (wEnd - 1 > wStart)
-                    ? std::max(4, (int)((ptLast.x - pt1.x) / (wEnd - 1 - wStart)))
+                    ? (std::max)(4, (int)((ptLast.x - pt1.x) / (wEnd - 1 - wStart)))
                     : 8;
                 pt2.x = ptLast.x + charW;
                 pt2.y = ptLast.y;
@@ -158,23 +158,23 @@ void MainWindow::ScrollEditorFromMinimapY(int y) {
     if (!m_mainEditor || !m_minimapWnd) return;
     RECT rc = {};
     GetClientRect(m_minimapWnd, &rc);
-    int h = std::max(1, (int)(rc.bottom - rc.top));
-    int totalLines = std::max(1, (int)SendMessageW(m_mainEditor, EM_GETLINECOUNT, 0, 0));
+    int h = (std::max)(1, (int)(rc.bottom - rc.top));
+    int totalLines = (std::max)(1, (int)SendMessageW(m_mainEditor, EM_GETLINECOUNT, 0, 0));
 
     RECT edRc = {};
     GetClientRect(m_mainEditor, &edRc);
-    int lineH = std::max(14, (int)(m_settings.defaultFontSize * 1.6));
-    int pageLines = std::max(1, (int)((edRc.bottom - edRc.top) / lineH));
+    int lineH = (std::max)(14, (int)(m_settings.defaultFontSize * 1.6));
+    int pageLines = (std::max)(1, (int)((edRc.bottom - edRc.top) / lineH));
 
     int linePitch = 2;
-    int maxVisLines = std::max(1, h / linePitch);
+    int maxVisLines = (std::max)(1, h / linePitch);
     int targetLine = 0;
     if (totalLines <= maxVisLines) {
         targetLine = y / linePitch;
     } else {
         targetLine = (int)((double)y / h * totalLines);
     }
-    int desiredTop = std::max(0, std::min(std::max(0, totalLines - pageLines), targetLine - pageLines / 2));
+    int desiredTop = (std::max)(0, (std::min)((std::max)(0, totalLines - pageLines), targetLine - pageLines / 2));
     int firstVis = (int)SendMessageW(m_mainEditor, EM_GETFIRSTVISIBLELINE, 0, 0);
     if (desiredTop != firstVis) {
         SendMessageW(m_mainEditor, EM_LINESCROLL, 0, desiredTop - firstVis);
@@ -199,7 +199,7 @@ void MainWindow::PaintMinimap(HDC hdc) {
     if (w <= 0 || h <= 0) return;
 
     ThemeColors c = GetThemeColors(m_settings.theme);
-    int totalLines = std::max(1, (int)SendMessageW(m_mainEditor, EM_GETLINECOUNT, 0, 0));
+    int totalLines = (std::max)(1, (int)SendMessageW(m_mainEditor, EM_GETLINECOUNT, 0, 0));
     const int pitch = 2;
     double scale = (totalLines * pitch > h) ? ((double)h / (totalLines * pitch)) : 1.0;
 
@@ -220,15 +220,15 @@ void MainWindow::PaintMinimap(HDC hdc) {
         DeleteObject(borderPen);
 
         HBRUSH lineBr = CreateSolidBrush(c.textSecondary);
-        int step = std::max(1, (int)std::ceil(1.0 / scale));
+        int step = (std::max)(1, (int)std::ceil(1.0 / scale));
         for (int ln = 0; ln < totalLines; ln += step) {
             int y = (int)(ln * pitch * scale);
             if (y >= h) break;
             int len = (int)SendMessageW(m_mainEditor, EM_LINELENGTH,
                 SendMessageW(m_mainEditor, EM_LINEINDEX, ln, 0), 0);
             if (len <= 0) continue;
-            int barW = std::max(4, std::min(w - 10, len * 2));
-            RECT lr = { 5, y, 5 + barW, std::min(h, y + 1) };
+            int barW = (std::max)(4, (std::min)(w - 10, len * 2));
+            RECT lr = { 5, y, 5 + barW, (std::min)(h, y + 1) };
             FillRect(cdc, &lr, lineBr);
         }
         DeleteObject(lineBr);
@@ -257,7 +257,7 @@ void MainWindow::PaintMinimap(HDC hdc) {
             int ln = (int)SendMessageW(m_mainEditor, EM_EXLINEFROMCHAR, 0, EntryCp(t.anchor, t.cp));
             int y = (int)(ln * pitch * scale);
             if (y >= h) continue;
-            RECT mr = { 3, y, std::min(w - 3, 3 + 18), std::min(h, y + 2) };
+            RECT mr = { 3, y, (std::min)(w - 3, 3 + 18), (std::min)(h, y + 2) };
             FillRect(memDC, &mr, markBr);
         }
         DeleteObject(markBr);
@@ -267,11 +267,11 @@ void MainWindow::PaintMinimap(HDC hdc) {
     int firstVis = (int)SendMessageW(m_mainEditor, EM_GETFIRSTVISIBLELINE, 0, 0);
     RECT edRc = {};
     GetClientRect(m_mainEditor, &edRc);
-    int lineH = std::max(14, (int)(m_settings.defaultFontSize * 1.6 * m_dpi / 96.0));
-    int pageLines = std::max(1, (int)((edRc.bottom - edRc.top) / lineH));
+    int lineH = (std::max)(14, (int)(m_settings.defaultFontSize * 1.6 * m_dpi / 96.0));
+    int pageLines = (std::max)(1, (int)((edRc.bottom - edRc.top) / lineH));
     int vpTop = (int)(firstVis * pitch * scale);
-    int vpBot = std::max(vpTop + 8, (int)((firstVis + pageLines) * pitch * scale));
-    vpBot = std::min(h, vpBot);
+    int vpBot = (std::max)(vpTop + 8, (int)((firstVis + pageLines) * pitch * scale));
+    vpBot = (std::min)(h, vpBot);
     HPEN vpPen = CreatePen(PS_SOLID, 1, c.accent);
     HPEN oldPen = (HPEN)SelectObject(memDC, vpPen);
     HBRUSH oldBr = (HBRUSH)SelectObject(memDC, GetStockObject(NULL_BRUSH));
@@ -300,7 +300,7 @@ int MainWindow::ComputeGutterIconWidth() const {
 
 int MainWindow::ComputeLineGutterWidth() const {
     int totalLines = m_mainEditor ? (int)SendMessageW(m_mainEditor, EM_GETLINECOUNT, 0, 0) : 1;
-    int digits = std::max<int>(3, (int)std::to_wstring(std::max(1, totalLines)).size());
+    int digits = std::max<int>(3, (int)std::to_wstring((std::max)(1, totalLines)).size());
     std::wstring sample(digits, L'8');
     HDC hdc = GetDC(m_hwnd);
     HFONT oldF = (HFONT)SelectObject(hdc, m_lineNumFont ? m_lineNumFont : m_uiFont);
@@ -320,7 +320,7 @@ void MainWindow::PaintLineGutter(HDC hdc) {
     if (w <= 0 || h <= 0 || !m_mainEditor) return;
 
     int totalLines = (int)SendMessageW(m_mainEditor, EM_GETLINECOUNT, 0, 0);
-    int digits = std::max<int>(3, (int)std::to_wstring(std::max(1, totalLines)).size());
+    int digits = std::max<int>(3, (int)std::to_wstring((std::max)(1, totalLines)).size());
     if (digits != m_lastGutterDigits) {
         m_lastGutterDigits = digits;
         LayoutAll();
@@ -357,7 +357,7 @@ void MainWindow::PaintLineGutter(HDC hdc) {
     // 번호는 "Enter 로 나뉜 문단" 기준이다. 자동 줄바꿈된 이어지는 줄에는 번호를 붙이지 않는다.
     int firstLine = (int)SendMessageW(m_mainEditor, EM_GETFIRSTVISIBLELINE, 0, 0);
     int prevY = -1000;
-    int defaultLineH = std::max(16, (int)std::lround(m_settings.defaultFontSize * m_dpi / 72.0 * 1.25));
+    int defaultLineH = (std::max)(16, (int)std::lround(m_settings.defaultFontSize * m_dpi / 72.0 * 1.25));
 
     struct VisLine { long cp; int y; int h; };
     std::vector<VisLine> vis;
@@ -379,7 +379,7 @@ void MainWindow::PaintLineGutter(HDC hdc) {
         ITextDocument* tom = (m_activeDoc >= 0 && m_activeDoc < (int)m_docs.size()) ? m_docs[m_activeDoc].tdoc : nullptr;
 
         // 보이는 범위의 텍스트를 한 번에 읽어 문단 시작(앞 글자가 \r)인지 판정
-        long baseCp = std::max(0L, vis.front().cp - 1);
+        long baseCp = (std::max)(0L, vis.front().cp - 1);
         long endCp = vis.back().cp + 1;
         std::wstring txt;
         if (endCp > baseCp && endCp - baseCp < (1 << 16)) {

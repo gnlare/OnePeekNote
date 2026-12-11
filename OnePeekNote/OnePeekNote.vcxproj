@@ -86,10 +86,12 @@
     <ClInclude Include="src\MainWindow.h" />
     <ClInclude Include="src\MainWindowInternal.h" />
     <ClInclude Include="src\Settings.h" />
+    <ClInclude Include="src\Strings_en.h" />
     <ClInclude Include="src\SettingsDialog.h" />
     <ClInclude Include="src\Theme.h" />
     <ClInclude Include="src\ui\UiControls.h" />
     <ClInclude Include="src\ui\UiDialog.h" />
+    <ClInclude Include="src\ui\UiI18n.h" />
     <ClInclude Include="src\ui\UiFlatControls.h" />
     <ClInclude Include="src\ui\UiKeyChord.h" />
     <ClInclude Include="src\ui\UiShortcutGrid.h" />
@@ -116,9 +118,11 @@
     <ClCompile Include="src\MainWindow_Edit.cpp" />
     <ClCompile Include="src\MainWindow_Paint.cpp" />
     <ClCompile Include="src\Settings.cpp" />
+    <ClCompile Include="src\Strings_en.cpp" />
     <ClCompile Include="src\SettingsDialog.cpp" />
     <ClCompile Include="src\ui\UiControls.cpp" />
     <ClCompile Include="src\ui\UiDialog.cpp" />
+    <ClCompile Include="src\ui\UiI18n.cpp" />
     <ClCompile Include="src\ui\UiKeyChord.cpp" />
     <ClCompile Include="src\ui\UiShortcutGrid.cpp" />
     <ClCompile Include="src\ui\UiMessageBox.cpp" />

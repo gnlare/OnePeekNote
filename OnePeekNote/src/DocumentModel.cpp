@@ -24,7 +24,7 @@ static std::wstring Utf8ToW(const std::string& s) {
 
 DocumentData::DocumentData() {
     RefTabData defRef;
-    defRef.title = L"참고 1";
+    defRef.title = Tr(L"참고 1");
     refTabs.push_back(defRef);
     activeRefTab = 0;
 }
@@ -87,7 +87,7 @@ bool SaveDocumentToFile(const DocumentData& doc, const std::wstring& path) {
     // 2. TOC entries
     WriteU32(ofs, (uint32_t)doc.tocEntries.size());
     for (const auto& t : doc.tocEntries) {
-        WriteU32(ofs, (uint32_t)std::max(0L, t.cp));
+        WriteU32(ofs, (uint32_t)(std::max)(0L, t.cp));
         WriteString(ofs, WToUtf8(t.title));
     }
 
@@ -105,8 +105,8 @@ bool SaveDocumentToFile(const DocumentData& doc, const std::wstring& path) {
     // 5. Memos & extra view flags
     WriteU32(ofs, (uint32_t)doc.memos.size());
     for (const auto& m : doc.memos) {
-        WriteU32(ofs, (uint32_t)std::max(0L, m.cp));
-        WriteU32(ofs, (uint32_t)std::max(0L, m.wordCp));
+        WriteU32(ofs, (uint32_t)(std::max)(0L, m.cp));
+        WriteU32(ofs, (uint32_t)(std::max)(0L, m.wordCp));
         WriteString(ofs, WToUtf8(m.word));
         WriteString(ofs, WToUtf8(m.content));
     }
@@ -269,7 +269,7 @@ bool SaveSessionToFile(const std::wstring& path, const std::vector<DocumentData>
         WriteString(ofs, doc.rtfContent);
         WriteU32(ofs, (uint32_t)doc.tocEntries.size());
         for (const auto& t : doc.tocEntries) {
-            WriteU32(ofs, (uint32_t)std::max(0L, t.cp));
+            WriteU32(ofs, (uint32_t)(std::max)(0L, t.cp));
             WriteString(ofs, WToUtf8(t.title));
         }
         WriteU32(ofs, (uint32_t)doc.refTabs.size());
@@ -284,8 +284,8 @@ bool SaveSessionToFile(const std::wstring& path, const std::vector<DocumentData>
         WriteU32(ofs, doc.modified ? 1u : 0u);
         WriteU32(ofs, (uint32_t)doc.memos.size());
         for (const auto& m : doc.memos) {
-            WriteU32(ofs, (uint32_t)std::max(0L, m.cp));
-            WriteU32(ofs, (uint32_t)std::max(0L, m.wordCp));
+            WriteU32(ofs, (uint32_t)(std::max)(0L, m.cp));
+            WriteU32(ofs, (uint32_t)(std::max)(0L, m.wordCp));
             WriteString(ofs, WToUtf8(m.word));
             WriteString(ofs, WToUtf8(m.content));
         }

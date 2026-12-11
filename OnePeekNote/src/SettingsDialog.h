@@ -31,6 +31,9 @@ private:
     void RebuildShortcutRows();
     bool* CheckFlagFor(int id);
     void RebuildContentBrush();
+    // 언어 전환 지원: 텍스트를 가진 컨트롤을 (HWND, 한국어 원문)으로 등록해 두고, 언어가 바뀌면 다시 설정한다
+    HWND Txt(HWND h, const wchar_t* ko);
+    void ApplyTexts();
 
     HBRUSH m_contentBrush = nullptr;
 
@@ -51,6 +54,10 @@ private:
     HWND m_lblSectionOther = nullptr;
     HWND m_chkLineNumbers = nullptr;
     HWND m_chkSaveSession = nullptr;
+    HWND m_lblSectionLang = nullptr;
+    HWND m_btnLangKo = nullptr;
+    HWND m_btnLangEn = nullptr;
+    std::vector<std::pair<HWND, const wchar_t*>> m_texts;
 
     // Side panel controls
     HWND m_lblSectionBookmark = nullptr;

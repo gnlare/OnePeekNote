@@ -1,4 +1,4 @@
-#pragma once
+﻿#pragma once
 // 단축키 편집 격자: [기능 이름] [단축키 1] [단축키 2]
 //  - 칸을 클릭하면 "키 입력..." 상태가 되어 다음 키 조합을 받는다 (Backspace=비우기, Esc=취소)
 //  - 이미 다른 칸에 있는 조합을 입력하면 그 칸을 비우고, 바뀐 두 칸을 빨간색으로 표시한다
@@ -25,6 +25,7 @@ public:
     void SetTheme(AppTheme theme);
     void SetVisible(bool visible);
     void ResetState();                    // 충돌 표시 / 편집 상태 / 스크롤 초기화
+    void Refresh() { if (m_hwnd) InvalidateRect(m_hwnd, nullptr, TRUE); }   // 이름 등 표시만 다시 그리기
     bool IsCapturing() const { return m_editRow >= 0; }
     bool HandleKey(UINT vk);              // 캡처 중에 키가 들어오면 호출. 처리했으면 true
     HWND GetHwnd() const { return m_hwnd; }

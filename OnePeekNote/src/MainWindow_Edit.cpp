@@ -161,8 +161,8 @@ void MainWindow::ToggleCharEffect(DWORD mask, DWORD effect) {
 
 void MainWindow::ShowTextColorMenu() {
     HMENU hMenu = CreatePopupMenu();
-    AppendMenuW(hMenu, MF_STRING, IDM_TEXTCOLOR_DEFAULT, L"기본값 (자동)");
-    AppendMenuW(hMenu, MF_STRING, IDM_TEXTCOLOR_PICK, L"색상 선택...");
+    AppendMenuW(hMenu, MF_STRING, IDM_TEXTCOLOR_DEFAULT, Tr(L"기본값 (자동)"));
+    AppendMenuW(hMenu, MF_STRING, IDM_TEXTCOLOR_PICK, Tr(L"색상 선택..."));
 
     RECT rc = {};
     GetWindowRect(m_tbTextColor, &rc);
@@ -254,7 +254,7 @@ void MainWindow::DoFindNext(const std::wstring& query) {
         SendMessageW(m_mainEditor, EM_EXSETSEL, 0, (LPARAM)&ft.chrgText);
         SendMessageW(m_mainEditor, EM_SCROLLCARET, 0, 0);
     } else {
-        ShowFlatMessageBox(m_findDlg.GetHwnd(), L"일치하는 텍스트를 찾을 수 없습니다.", L"찾기", MB_ICONINFORMATION | MB_OK);
+        ShowFlatMessageBox(m_findDlg.GetHwnd(), Tr(L"일치하는 텍스트를 찾을 수 없습니다."), Tr(L"찾기"), MB_ICONINFORMATION | MB_OK);
     }
 }
 
@@ -307,8 +307,8 @@ void MainWindow::DoReplaceAll(const std::wstring& query, const std::wstring& rep
         ScheduleAnchorSync();
     }
 
-    std::wstring msg = std::to_wstring(count) + L"개 항목을 바꾸었습니다.";
-    ShowFlatMessageBox(m_findDlg.GetHwnd(), msg.c_str(), L"모두 바꾸기", MB_ICONINFORMATION | MB_OK);
+    std::wstring msg = std::to_wstring(count) + Tr(L"개 항목을 바꾸었습니다.");
+    ShowFlatMessageBox(m_findDlg.GetHwnd(), msg.c_str(), Tr(L"모두 바꾸기"), MB_ICONINFORMATION | MB_OK);
 }
 
 LRESULT CALLBACK MainWindow::MainEditorSubclassProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
@@ -322,8 +322,8 @@ LRESULT CALLBACK MainWindow::MainEditorSubclassProc(HWND hwnd, UINT msg, WPARAM 
     }
     if (self && msg == WM_RBUTTONUP) {
         HMENU hMenu = CreatePopupMenu();
-        AppendMenuW(hMenu, MF_STRING, IDM_EDITOR_CLEAR_FORMAT, L"서식 제거");
-        AppendMenuW(hMenu, MF_STRING, IDM_EDITOR_ADD_MEMO, L"메모 추가\tCtrl+M");
+        AppendMenuW(hMenu, MF_STRING, IDM_EDITOR_CLEAR_FORMAT, Tr(L"서식 제거"));
+        AppendMenuW(hMenu, MF_STRING, IDM_EDITOR_ADD_MEMO, Tr(L"메모 추가\tCtrl+M"));
         POINT spt = {};
         GetCursorPos(&spt);
         int cmd = TrackPopupMenu(hMenu, TPM_LEFTALIGN | TPM_TOPALIGN | TPM_RETURNCMD,
@@ -382,8 +382,8 @@ void MainWindow::SyncMainScrollbar() {
     RECT rc = {};
     GetClientRect(m_mainEditor, &rc);
     int h = rc.bottom - rc.top;
-    int lineH = std::max(14, (int)(m_settings.defaultFontSize * 1.6));
-    int pageLines = std::max(1, h / lineH);
+    int lineH = (std::max)(14, (int)(m_settings.defaultFontSize * 1.6));
+    int pageLines = (std::max)(1, h / lineH);
     if (m_mainScroll.SetScrollInfo(totalLines, pageLines, firstLine)) {
         LayoutAll();
     }

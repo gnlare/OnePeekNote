@@ -1,4 +1,5 @@
 ﻿#include "ColorPickerDialog.h"
+#include "ui/UiI18n.h"
 #include <windowsx.h>
 #include <algorithm>
 #include <cmath>
@@ -100,7 +101,7 @@ ColorPickerDialog::Result ColorPickerDialog::ShowModal(HWND hParent, HINSTANCE, 
     m_svHue = -1.0;
     SetRgb(initialColor, false);
 
-    SetTitle(L"색상 선택");
+    SetTitle(Tr(L"색상 선택"));
     SetTheme(theme);
     SetContentSize(Sc(kLogicalW), Sc(kLogicalH));
     int r = RunModal(hParent);
@@ -121,9 +122,9 @@ void ColorPickerDialog::OnCreateControls() {
     // "기본값 / 색상 없음" 과 스포이트 버튼은 직접 그리므로 글자를 비워 둔다
     AddButton(IDC_CP_BTN_DEFAULT,   L"",     Sc(16),  Sc(266), Sc(160), Sc(28));
     AddButton(IDC_CP_BTN_EYEDROP,   L"",     Sc(240), Sc(182), Sc(24),  Sc(24));
-    AddButton(IDC_CP_BTN_ADDCUSTOM, L"추가", Sc(208), Sc(266), Sc(60),  Sc(28));
-    AddButton(IDC_CP_BTN_OK,        L"확인", Sc(344), Sc(266), Sc(60),  Sc(28));
-    AddButton(IDC_CP_BTN_CANCEL,    L"취소", Sc(412), Sc(266), Sc(60),  Sc(28));
+    AddButton(IDC_CP_BTN_ADDCUSTOM, Tr(L"추가"), Sc(208), Sc(266), Sc(60),  Sc(28));
+    AddButton(IDC_CP_BTN_OK,        Tr(L"확인"), Sc(344), Sc(266), Sc(60),  Sc(28));
+    AddButton(IDC_CP_BTN_CANCEL,    Tr(L"취소"), Sc(412), Sc(266), Sc(60),  Sc(28));
 
     UpdateInputsFromColor();
 }
@@ -461,7 +462,7 @@ bool ColorPickerDialog::OnMessage(UINT msg, WPARAM wp, LPARAM lp, LRESULT& resul
             SetBkMode(dis->hDC, TRANSPARENT);
             SetTextColor(dis->hDC, c.textPrimary);
             RECT tr = { dis->rcItem.left + Sc(34), dis->rcItem.top, dis->rcItem.right - Sc(6), dis->rcItem.bottom };
-            DrawTextW(dis->hDC, L"기본값 / 색상 없음", -1, &tr, DT_LEFT | DT_VCENTER | DT_SINGLELINE);
+            DrawTextW(dis->hDC, Tr(L"기본값 / 색상 없음"), -1, &tr, DT_LEFT | DT_VCENTER | DT_SINGLELINE);
             SelectObject(dis->hDC, of);
             result = TRUE;
             return true;

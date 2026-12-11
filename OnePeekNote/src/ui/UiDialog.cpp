@@ -1,4 +1,4 @@
-#include "UiDialog.h"
+﻿#include "UiDialog.h"
 #include <windowsx.h>
 #include <algorithm>
 

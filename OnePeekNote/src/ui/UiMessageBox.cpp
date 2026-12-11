@@ -1,4 +1,5 @@
 ﻿#include "UiMessageBox.h"
+#include "UiI18n.h"
 #include "UiDialog.h"
 #include <algorithm>
 
@@ -57,16 +58,16 @@ protected:
             int cX = w - Sc(16) - btnW;
             int nX = cX - gap - btnW;
             int yX = nX - gap - btnW;
-            AddButton(IDYES, L"예", yX, btnY, btnW, btnH);
-            AddButton(IDNO, L"아니오", nX, btnY, btnW, btnH);
-            AddButton(IDCANCEL, L"취소", cX, btnY, btnW, btnH);
+            AddButton(IDYES, Tr(L"예"), yX, btnY, btnW, btnH);
+            AddButton(IDNO, Tr(L"아니오"), nX, btnY, btnW, btnH);
+            AddButton(IDCANCEL, Tr(L"취소"), cX, btnY, btnW, btnH);
         } else if (m_btnType == MB_YESNO) {
             int nX = w - Sc(16) - btnW;
             int yX = nX - gap - btnW;
-            AddButton(IDYES, L"예", yX, btnY, btnW, btnH);
-            AddButton(IDNO, L"아니오", nX, btnY, btnW, btnH);
+            AddButton(IDYES, Tr(L"예"), yX, btnY, btnW, btnH);
+            AddButton(IDNO, Tr(L"아니오"), nX, btnY, btnW, btnH);
         } else {
-            AddButton(IDOK, L"확인", w - Sc(16) - btnW, btnY, btnW, btnH);
+            AddButton(IDOK, Tr(L"확인"), w - Sc(16) - btnW, btnY, btnW, btnH);
         }
     }
 

@@ -30,6 +30,7 @@ std::wstring GetSystemDefaultFontName() {
 }
 
 AppSettings::AppSettings() {
+    language = UiDetectSystemLanguage();      // 한국어 윈도우면 한국어, 그 외에는 영어
     defaultFontName = GetSystemDefaultFontName();
     ResetShortcutsToDefault();
 }
@@ -104,6 +105,7 @@ void AppSettings::Save(const std::wstring& filePath) const {
     ofs << "MEMO_SYNCSCROLL=" << (memoSyncScroll ? 1 : 0) << "\n";
     ofs << "MEMO_HIGHLIGHT=" << (memoHighlightText ? 1 : 0) << "\n";
     ofs << "THEME=" << (int)theme << "\n";
+    ofs << "LANGUAGE=" << (language == UiLang::English ? "en" : "ko") << "\n";
     ofs << "WIN_HAS=" << (hasWindowPlacement ? 1 : 0) << "\n";
     ofs << "WIN_X=" << winX << "\n";
     ofs << "WIN_Y=" << winY << "\n";
@@ -144,7 +146,7 @@ void AppSettings::Load(const std::wstring& filePath) {
         } else if (key == "FONT") {
             defaultFontName = Utf8ToWString(val);
         } else if (key == "SIZE") {
-            try { defaultFontSize = std::max(8, std::min(72, std::stoi(val))); } catch (...) {}
+            try { defaultFontSize = (std::max)(8, (std::min)(72, std::stoi(val))); } catch (...) {}
         } else if (key == "LINENUM") {
             showLineNumbers = (val == "1");
         } else if (key == "SAVESESSION") {
@@ -159,6 +161,9 @@ void AppSettings::Load(const std::wstring& filePath) {
             memoSyncScroll = (val == "1");
         } else if (key == "MEMO_HIGHLIGHT") {
             memoHighlightText = (val == "1");
+        } else if (key == "LANGUAGE") {
+            if (val == "en") language = UiLang::English;
+            else if (val == "ko") language = UiLang::Korean;
         } else if (key == "THEME") {
             if (val == "1") theme = AppTheme::Light;
             else if (val == "2") theme = AppTheme::Dark;
@@ -180,15 +185,15 @@ void AppSettings::Load(const std::wstring& filePath) {
         } else if (key == "TOC_SIDE") {
             try { tocDockSide = std::stoi(val); } catch (...) {}
         } else if (key == "TOC_W") {
-            try { tocDockWidth = std::max(140, std::min(520, std::stoi(val))); } catch (...) {}
+            try { tocDockWidth = (std::max)(140, (std::min)(520, std::stoi(val))); } catch (...) {}
         } else if (key == "REF_SIDE") {
             try { refDockSide = std::stoi(val); } catch (...) {}
         } else if (key == "REF_W") {
-            try { refDockWidth = std::max(140, std::min(520, std::stoi(val))); } catch (...) {}
+            try { refDockWidth = (std::max)(140, (std::min)(520, std::stoi(val))); } catch (...) {}
         } else if (key == "MEMO_SIDE") {
             try { memoDockSide = std::stoi(val); } catch (...) {}
         } else if (key == "MEMO_W") {
-            try { memoDockWidth = std::max(140, std::min(520, std::stoi(val))); } catch (...) {}
+            try { memoDockWidth = (std::max)(140, (std::min)(520, std::stoi(val))); } catch (...) {}
         } else if (key == "RECENT") {
             if (recentFiles.size() < 10 && !val.empty()) {
                 recentFiles.push_back(Utf8ToWString(val));

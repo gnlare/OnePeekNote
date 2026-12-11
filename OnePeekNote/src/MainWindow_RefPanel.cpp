@@ -65,13 +65,13 @@ void MainWindow::RefreshRefPanel() {
 void MainWindow::CmdAddRefTab() {
     if (m_activeDoc < 0 || m_activeDoc >= (int)m_docs.size()) return;
     if (m_docs[m_activeDoc].refTabs.size() >= 50) {
-        ShowFlatMessageBox(m_hwnd, L"최대 50개의 참고 탭만 열 수 있습니다.", L"알림", MB_ICONINFORMATION | MB_OK);
+        ShowFlatMessageBox(m_hwnd, Tr(L"최대 50개의 참고 탭만 열 수 있습니다."), Tr(L"알림"), MB_ICONINFORMATION | MB_OK);
         return;
     }
     SyncCurrentRefFromEditor();
     auto& doc = m_docs[m_activeDoc];
     RefTabData rt;
-    rt.title = L"참고 " + std::to_wstring(doc.refTabs.size() + 1);
+    rt.title = Tr(L"참고 ") + std::to_wstring(doc.refTabs.size() + 1);
     doc.refTabs.push_back(std::move(rt));
     doc.activeRefTab = (int)doc.refTabs.size() - 1;
     doc.modified = true;
@@ -142,7 +142,7 @@ void MainWindow::CmdDetachRefTab(int index, POINT screenPt) {
     SetPropW(fr->hwnd, L"OPN_FLOAT_REF", fr.get());
     ApplyWindowDarkTitleBar(fr->hwnd, m_settings.theme);
 
-    fr->btnAttach = CreateWindowExW(0, L"BUTTON", L"붙이기",
+    fr->btnAttach = CreateWindowExW(0, L"BUTTON", Tr(L"붙이기"),
         WS_CHILD | WS_VISIBLE | BS_OWNERDRAW,
         8, 4, 68, 24, fr->hwnd, (HMENU)IDC_FLOAT_REF_ATTACH, m_hInst, nullptr);
     SendMessageW(fr->btnAttach, WM_SETFONT, (WPARAM)m_uiFont, TRUE);
@@ -232,9 +232,9 @@ LRESULT CALLBACK MainWindow::RefContainerProc(HWND hwnd, UINT msg, WPARAM wp, LP
             if (self->m_refTabBar.GetHwnd())
                 MoveWindow(self->m_refTabBar.GetHwnd(), 0, 0, w, Sc(30), TRUE);
             if (self->m_refEditor)
-                MoveWindow(self->m_refEditor, 0, Sc(30), std::max(0, w - sbW), std::max(0, h - Sc(30)), TRUE);
+                MoveWindow(self->m_refEditor, 0, Sc(30), (std::max)(0, w - sbW), (std::max)(0, h - Sc(30)), TRUE);
             if (self->m_refScroll.GetHwnd()) {
-                MoveWindow(self->m_refScroll.GetHwnd(), std::max(0, w - Sc(12)), Sc(30), Sc(12), std::max(0, h - Sc(30)), TRUE);
+                MoveWindow(self->m_refScroll.GetHwnd(), (std::max)(0, w - Sc(12)), Sc(30), Sc(12), (std::max)(0, h - Sc(30)), TRUE);
                 self->SyncRefScrollbar();
             }
             return 0;
@@ -340,8 +340,8 @@ LRESULT CALLBACK MainWindow::FloatingRefProc(HWND hwnd, UINT msg, WPARAM wp, LPA
             GetClientRect(hwnd, &rc);
             int w = rc.right - rc.left;
             int h = rc.bottom - rc.top;
-            if (fr->editor) MoveWindow(fr->editor, 0, 32, std::max(0, w - 12), std::max(0, h - 32), TRUE);
-            if (fr->scroll.GetHwnd()) MoveWindow(fr->scroll.GetHwnd(), std::max(0, w - 12), 32, 12, std::max(0, h - 32), TRUE);
+            if (fr->editor) MoveWindow(fr->editor, 0, 32, (std::max)(0, w - 12), (std::max)(0, h - 32), TRUE);
+            if (fr->scroll.GetHwnd()) MoveWindow(fr->scroll.GetHwnd(), (std::max)(0, w - 12), 32, 12, (std::max)(0, h - 32), TRUE);
             return 0;
         }
         case WM_DRAWITEM: {
@@ -363,7 +363,7 @@ LRESULT CALLBACK MainWindow::FloatingRefProc(HWND hwnd, UINT msg, WPARAM wp, LPA
                 int firstLine = (int)SendMessageW(fr->editor, EM_GETFIRSTVISIBLELINE, 0, 0);
                 RECT rc = {};
                 GetClientRect(fr->editor, &rc);
-                int pageLines = std::max(1, (int)((rc.bottom - rc.top) / Sc(14)));
+                int pageLines = (std::max)(1, (int)((rc.bottom - rc.top) / Sc(14)));
                 fr->scroll.SetScrollInfo(totalLines, pageLines, firstLine);
                 return 0;
             }
@@ -383,8 +383,8 @@ void MainWindow::SyncRefScrollbar() {
     RECT rc = {};
     GetClientRect(m_refEditor, &rc);
     int h = rc.bottom - rc.top;
-    int lineH = std::max(14, (int)(m_settings.defaultFontSize * 1.6));
-    int pageLines = std::max(1, h / lineH);
+    int lineH = (std::max)(14, (int)(m_settings.defaultFontSize * 1.6));
+    int pageLines = (std::max)(1, h / lineH);
     if (m_refScroll.SetScrollInfo(totalLines, pageLines, firstLine) && m_refContainer) {
         RECT crc = {};
         GetClientRect(m_refContainer, &crc);

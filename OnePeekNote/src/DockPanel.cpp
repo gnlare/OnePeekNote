@@ -138,7 +138,7 @@ void DockPanel::UpdateChildLayout() {
     if (m_searchChild && m_topReserved > 0) {
         int sx = (m_side == DockSide::Right) ? Sc(9) : Sc(4);
         int sr = (m_side == DockSide::Left) ? (w - Sc(9)) : (w - Sc(4));
-        MoveWindow(m_searchChild, sx, m_headerHeight + Sc(3), std::max(Sc(40), sr - sx), Sc(22), TRUE);
+        MoveWindow(m_searchChild, sx, m_headerHeight + Sc(3), (std::max)(Sc(40), sr - sx), Sc(22), TRUE);
     }
 
     if (m_child) {

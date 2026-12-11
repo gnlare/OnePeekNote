@@ -32,6 +32,7 @@ public:
     bool IsVisible() const { return m_visible; }
 
     DockSide GetDockSide() const { return m_side; }
+    void SetTitle(const std::wstring& title) { m_title = title; if (m_hwnd) InvalidateRect(m_hwnd, nullptr, FALSE); }
     int GetWidth() const { return m_dockWidth; }
     void SetWidth(int w) { m_dockWidth = w; }
     void SetDockSide(DockSide side, const RECT* floatRect = nullptr);

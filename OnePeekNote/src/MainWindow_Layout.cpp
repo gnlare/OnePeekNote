@@ -6,14 +6,16 @@ void MainWindow::CreateToolbar() {
         CW_USEDEFAULT, CW_USEDEFAULT, CW_USEDEFAULT, CW_USEDEFAULT,
         m_hwnd, nullptr, m_hInst, nullptr);
 
+    // text 는 한국어 원문(리터럴). 현재 언어로 번역해서 넣고, 언어가 바뀌면 ApplyLanguage() 가 m_tips 로 다시 갱신한다.
     auto addTooltip = [&](HWND ctrl, const wchar_t* text) {
         TOOLINFOW ti = {};
         ti.cbSize = sizeof(ti);
         ti.uFlags = TTF_IDISHWND | TTF_SUBCLASS;
         ti.hwnd = m_hwnd;
         ti.uId = reinterpret_cast<UINT_PTR>(ctrl);
-        ti.lpszText = const_cast<LPWSTR>(text);
+        ti.lpszText = const_cast<LPWSTR>(Tr(text));
         SendMessageW(m_tooltip, TTM_ADDTOOLW, 0, reinterpret_cast<LPARAM>(&ti));
+        m_tips.emplace_back(ctrl, text);
     };
 
     int x = Sc(6);
@@ -45,7 +47,7 @@ void MainWindow::CreateToolbar() {
     x += Sc(8);
 
     // Font family flat dropdown
-    m_cmbFont.Create(m_hwnd, m_hInst, IDC_TB_FONT, x, y + Sc(2), Sc(130), Sc(26), m_uiFont);
+    m_cmbFont.Create(m_hwnd, m_hInst, IDC_TB_FONT, x, y + Sc(2), Sc(100), Sc(26), m_uiFont);
     const wchar_t* fonts[] = { L"맑은 고딕", L"굴림", L"돋움", L"바탕", L"Consolas", L"Segoe UI", L"Arial", L"D2Coding" };
     for (const auto* f : fonts) m_cmbFont.AddItem(f);
     m_cmbFont.SelectByText(m_settings.defaultFontName);
@@ -53,10 +55,10 @@ void MainWindow::CreateToolbar() {
         ApplyFontFamily(text);
     };
     addTooltip(m_cmbFont.GetHwnd(), L"글꼴");
-    x += Sc(134);
+    x += Sc(104);
 
     // Font size flat dropdown
-    m_cmbSize.Create(m_hwnd, m_hInst, IDC_TB_SIZE, x, y + Sc(2), Sc(58), Sc(26), m_uiFont);
+    m_cmbSize.Create(m_hwnd, m_hInst, IDC_TB_SIZE, x, y + Sc(2), Sc(50), Sc(26), m_uiFont);
     const int sizes[] = { 8, 9, 10, 11, 12, 14, 16, 18, 20, 24, 28, 36 };
     for (int s : sizes) {
         m_cmbSize.AddItem(std::to_wstring(s));
@@ -66,7 +68,7 @@ void MainWindow::CreateToolbar() {
         try { ApplyFontSize(std::stoi(text)); } catch (...) {}
     };
     addTooltip(m_cmbSize.GetHwnd(), L"글꼴 크기");
-    x += Sc(64);
+    x += Sc(56);
 
     m_tbBold      = mkBtn(IDC_TB_BOLD,      L"B",  L"굵게 (Bold)", 30, true);
     m_tbItalic    = mkBtn(IDC_TB_ITALIC,    L"I",  L"기울임 (Italic)", 30, true);
@@ -121,7 +123,7 @@ void MainWindow::CreatePanelsAndEditors() {
 
     // 3. Bookmark Panel (책갈피, default Left)
     DockSide tocSide = (m_settings.tocDockSide == 1) ? DockSide::Right : DockSide::Left;
-    m_tocPanel.Create(m_hwnd, m_hInst, L"책갈피", tocSide, m_settings.tocDockWidth);
+    m_tocPanel.Create(m_hwnd, m_hInst, Tr(L"책갈피"), tocSide, m_settings.tocDockWidth);
     m_tocPanel.SetIconType(DockIconType::Bookmark);
     m_tocPanel.SetShowMenuButton(true);
     m_tocPanel.SetShowFindButton(true);
@@ -134,7 +136,7 @@ void MainWindow::CreatePanelsAndEditors() {
             WS_CHILD | WS_BORDER | ES_AUTOHSCROLL,
             0, 0, 100, 22, parent, (HMENU)(UINT_PTR)cid, m_hInst, nullptr);
         SendMessageW(ed, WM_SETFONT, (WPARAM)m_uiFont, TRUE);
-        SendMessageW(ed, EM_SETCUEBANNER, FALSE, (LPARAM)L"검색어 입력 후 Enter");
+        SendMessageW(ed, EM_SETCUEBANNER, FALSE, (LPARAM)Tr(L"검색어 입력 후 Enter"));
         SetPropW(ed, L"OPN_MAIN", this);
         WNDPROC origP = reinterpret_cast<WNDPROC>(
             SetWindowLongPtrW(ed, GWLP_WNDPROC, reinterpret_cast<LONG_PTR>(PanelSearchEditSubclassProc)));
@@ -170,7 +172,7 @@ void MainWindow::CreatePanelsAndEditors() {
 
     // 4. Reference Panel (default Right) with its own tab bar (+ button on right, close/dirty buttons on tabs)
     DockSide refSide = (m_settings.refDockSide == 0) ? DockSide::Left : DockSide::Right;
-    m_refPanel.Create(m_hwnd, m_hInst, L"참고", refSide, m_settings.refDockWidth);
+    m_refPanel.Create(m_hwnd, m_hInst, Tr(L"참고"), refSide, m_settings.refDockWidth);
     m_refPanel.SetIconType(DockIconType::Reference);
     m_refPanel.SetShowFindButton(true);
     m_refPanel.onFindRequested = [this]() { TogglePanelSearch(2); };
@@ -242,7 +244,7 @@ void MainWindow::CreatePanelsAndEditors() {
 
     // 5. Memo Panel (default Right, hidden by default)
     DockSide memoSide = (m_settings.memoDockSide == 0) ? DockSide::Left : DockSide::Right;
-    m_memoPanel.Create(m_hwnd, m_hInst, L"메모", memoSide, m_settings.memoDockWidth);
+    m_memoPanel.Create(m_hwnd, m_hInst, Tr(L"메모"), memoSide, m_settings.memoDockWidth);
     m_memoPanel.SetIconType(DockIconType::Memo);
     m_memoPanel.SetShowMenuButton(true);
     m_memoPanel.SetShowFindButton(true);
@@ -321,7 +323,7 @@ void MainWindow::CreatePanelsAndEditors() {
             return DockSide::Floating;
         }
         m_dockOrder.erase(std::remove(m_dockOrder.begin(), m_dockOrder.end(), self), m_dockOrder.end());
-        orderIdx = std::max(0, std::min((int)m_dockOrder.size(), orderIdx));
+        orderIdx = (std::max)(0, (std::min)((int)m_dockOrder.size(), orderIdx));
         m_dockOrder.insert(m_dockOrder.begin() + orderIdx, self);
         return side;
     };
@@ -379,8 +381,8 @@ void MainWindow::LayoutAll() {
         rightX -= pw;
     }
 
-    int edW = std::max(100, rightX - leftX);
-    int edH = std::max(100, h - workTop);
+    int edW = (std::max)(100, rightX - leftX);
+    int edH = (std::max)(100, h - workTop);
     const bool showMap = (m_activeDoc >= 0 && m_activeDoc < (int)m_docs.size() && m_docs[m_activeDoc].showMinimap);
     const int mapW = showMap ? Sc(88) : 0;
     const int sbW = m_mainScroll.IsVisible() ? Sc(12) : 0;
@@ -390,11 +392,11 @@ void MainWindow::LayoutAll() {
         const int gutterW = ComputeLineGutterWidth();
         ShowWindow(m_lineNumGutter, SW_SHOW);
         MoveWindow(m_lineNumGutter, leftX, workTop, gutterW, edH, TRUE);
-        MoveWindow(m_mainEditor, leftX + gutterW, workTop, std::max(80, edW - gutterW - sbW - mapW), edH, TRUE);
+        MoveWindow(m_mainEditor, leftX + gutterW, workTop, (std::max)(80, edW - gutterW - sbW - mapW), edH, TRUE);
         InvalidateRect(m_lineNumGutter, nullptr, FALSE);
     } else {
         if (m_lineNumGutter) ShowWindow(m_lineNumGutter, SW_HIDE);
-        MoveWindow(m_mainEditor, leftX, workTop, std::max(80, edW - sbW - mapW), edH, TRUE);
+        MoveWindow(m_mainEditor, leftX, workTop, (std::max)(80, edW - sbW - mapW), edH, TRUE);
     }
     if (m_mainEditor) {
         InvalidateRect(m_mainEditor, nullptr, FALSE);
@@ -416,13 +418,13 @@ void MainWindow::LayoutAll() {
     if (m_tocList && m_tocScroll.GetHwnd()) {
         RECT trc = {};
         GetClientRect(m_tocList, &trc);
-        MoveWindow(m_tocScroll.GetHwnd(), std::max(0, (int)(trc.right - Sc(12))), 0, Sc(12), trc.bottom - trc.top, TRUE);
+        MoveWindow(m_tocScroll.GetHwnd(), (std::max)(0, (int)(trc.right - Sc(12))), 0, Sc(12), trc.bottom - trc.top, TRUE);
         SyncTocScrollbar();
     }
     if (m_memoList && m_memoScroll.GetHwnd()) {
         RECT mrc = {};
         GetClientRect(m_memoList, &mrc);
-        MoveWindow(m_memoScroll.GetHwnd(), std::max(0, (int)(mrc.right - Sc(12))), 0, Sc(12), mrc.bottom - mrc.top, TRUE);
+        MoveWindow(m_memoScroll.GetHwnd(), (std::max)(0, (int)(mrc.right - Sc(12))), 0, Sc(12), mrc.bottom - mrc.top, TRUE);
         PositionMemoEdit();
     }
     // 창 너비가 바뀌어도 책갈피/메모는 앵커(문단 위치)이므로 보정이 필요 없다.
@@ -597,7 +599,7 @@ void MainWindow::DrawToolbarIcon(const DRAWITEMSTRUCT* dis) {
     int cx = (rc.left + rc.right) / 2;
     int cy = (rc.top + rc.bottom) / 2;
 
-    int penW = std::max(1, Sc(1));
+    int penW = (std::max)(1, Sc(1));
     HPEN pen = CreatePen(PS_SOLID, penW, c.textPrimary);
     HPEN oldPen = (HPEN)SelectObject(hdc, pen);
     HBRUSH oldBrush = (HBRUSH)SelectObject(hdc, GetStockObject(NULL_BRUSH));

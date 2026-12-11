@@ -1,4 +1,5 @@
 ﻿#include "FindReplaceDialog.h"
+#include "ui/UiI18n.h"
 
 static const wchar_t* kFindDlgClass = L"OnePeekNoteFindReplacePopup";
 
@@ -28,7 +29,7 @@ bool FindReplaceDialog::Create(HWND hOwner, HINSTANCE hInst) {
     // Modeless owned popup window: user can freely drag it and continue editing the document
     m_hwnd = CreateWindowExW(
         WS_EX_TOOLWINDOW | WS_EX_CONTROLPARENT,
-        kFindDlgClass, L"찾기 및 바꾸기",
+        kFindDlgClass, Tr(L"찾기 및 바꾸기"),
         WS_POPUP | WS_CAPTION | WS_SYSMENU,
         Sc(240), Sc(180), Sc(490), Sc(138),
         hOwner, nullptr, hInst, this);
@@ -38,30 +39,30 @@ bool FindReplaceDialog::Create(HWND hOwner, HINSTANCE hInst) {
     auto setF = [&](HWND h) { SendMessageW(h, WM_SETFONT, (WPARAM)m_font, TRUE); };
 
     // Top row: Find text + [찾기] button
-    HWND lblFind = CreateWindowExW(0, L"STATIC", L"찾기",
+    m_lblFind = CreateWindowExW(0, L"STATIC", Tr(L"찾기"),
         WS_CHILD | WS_VISIBLE, Sc(12), Sc(16), Sc(44), Sc(22), m_hwnd, nullptr, hInst, nullptr);
     m_editFind = CreateWindowExW(0, L"EDIT", L"",
         WS_CHILD | WS_VISIBLE | WS_TABSTOP | ES_AUTOHSCROLL,
         Sc(62), Sc(16), Sc(240), Sc(21), m_hwnd, (HMENU)IDC_FR_FIND_EDIT, hInst, nullptr);
-    m_btnFind = CreateWindowExW(0, L"BUTTON", L"찾기",
+    m_btnFind = CreateWindowExW(0, L"BUTTON", Tr(L"찾기"),
         WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_OWNERDRAW,
         Sc(312), Sc(12), Sc(152), Sc(27), m_hwnd, (HMENU)IDC_FR_BTN_FIND, hInst, nullptr);
 
     // Bottom row: Replace text + [바꾸기] + [모두 바꾸기] buttons
-    HWND lblRep = CreateWindowExW(0, L"STATIC", L"교체",
+    m_lblReplace = CreateWindowExW(0, L"STATIC", Tr(L"교체"),
         WS_CHILD | WS_VISIBLE, Sc(12), Sc(54), Sc(44), Sc(22), m_hwnd, nullptr, hInst, nullptr);
     m_editReplace = CreateWindowExW(0, L"EDIT", L"",
         WS_CHILD | WS_VISIBLE | WS_TABSTOP | ES_AUTOHSCROLL,
         Sc(62), Sc(54), Sc(240), Sc(21), m_hwnd, (HMENU)IDC_FR_REPLACE_EDIT, hInst, nullptr);
-    m_btnReplace = CreateWindowExW(0, L"BUTTON", L"바꾸기",
+    m_btnReplace = CreateWindowExW(0, L"BUTTON", Tr(L"바꾸기"),
         WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_OWNERDRAW,
         Sc(312), Sc(50), Sc(72), Sc(27), m_hwnd, (HMENU)IDC_FR_BTN_REPLACE, hInst, nullptr);
-    m_btnReplaceAll = CreateWindowExW(0, L"BUTTON", L"모두 바꾸기",
+    m_btnReplaceAll = CreateWindowExW(0, L"BUTTON", Tr(L"모두 바꾸기"),
         WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_OWNERDRAW,
         Sc(388), Sc(50), Sc(76), Sc(27), m_hwnd, (HMENU)IDC_FR_BTN_REPLACE_ALL, hInst, nullptr);
 
-    setF(lblFind); setF(m_editFind); setF(m_btnFind);
-    setF(lblRep);  setF(m_editReplace); setF(m_btnReplace); setF(m_btnReplaceAll);
+    setF(m_lblFind); setF(m_editFind); setF(m_btnFind);
+    setF(m_lblReplace);  setF(m_editReplace); setF(m_btnReplace); setF(m_btnReplaceAll);
     AttachFlatButtonHover(m_btnFind);
     AttachFlatButtonHover(m_btnReplace);
     AttachFlatButtonHover(m_btnReplaceAll);
@@ -194,4 +195,15 @@ LRESULT FindReplaceDialog::HandleMessage(UINT msg, WPARAM wp, LPARAM lp) {
         return 0;
     }
     return DefWindowProcW(m_hwnd, msg, wp, lp);
+}
+
+void FindReplaceDialog::RefreshTexts() {
+    if (!m_hwnd) return;
+    SetWindowTextW(m_hwnd, Tr(L"찾기 및 바꾸기"));
+    SetWindowTextW(m_lblFind, Tr(L"찾기"));
+    SetWindowTextW(m_lblReplace, Tr(L"교체"));
+    SetWindowTextW(m_btnFind, Tr(L"찾기"));
+    SetWindowTextW(m_btnReplace, Tr(L"바꾸기"));
+    SetWindowTextW(m_btnReplaceAll, Tr(L"모두 바꾸기"));
+    InvalidateRect(m_hwnd, nullptr, TRUE);
 }

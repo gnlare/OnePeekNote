@@ -1,4 +1,5 @@
 ﻿#pragma once
+#include "ui/UiI18n.h"
 #ifndef NOMINMAX
 #define NOMINMAX
 #endif
@@ -71,7 +72,7 @@ struct MemoEntry {
 };
 
 struct RefTabData {
-    std::wstring title = L"참고 1";
+    std::wstring title = Tr(L"참고 1");
     std::string rtfContent; // UTF-8 / RTF stream
     bool modified = false;
 };

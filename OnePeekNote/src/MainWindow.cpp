@@ -24,7 +24,7 @@ static void RegisterOnePeekFileAssociation() {
 
     bool changed = false;
     setRegStr(L"Software\\Classes\\.1pn", L"OnePeekNote.Document", changed);
-    setRegStr(L"Software\\Classes\\OnePeekNote.Document", L"OnePeek Note 문서", changed);
+    setRegStr(L"Software\\Classes\\OnePeekNote.Document", Tr(L"OnePeek Note 문서"), changed);
     setRegStr(L"Software\\Classes\\OnePeekNote.Document\\DefaultIcon",
         std::wstring(L"\"") + exePath + L"\",-" + std::to_wstring(IDI_FILE_ICON), changed);
     setRegStr(L"Software\\Classes\\OnePeekNote.Document\\shell\\open\\command",
@@ -84,6 +84,7 @@ bool MainWindow::Create(HINSTANCE hInst, int nCmdShow) {
     OnDpiInit();
     m_hInst = hInst;
     m_settings.Load(GetSettingsFilePath());
+    UiSetLanguage(m_settings.language);       // 이후 모든 Tr() 이 선택한 언어를 따른다
     RegisterOnePeekFileAssociation();
 
     WNDCLASSEXW wc = {};
@@ -164,11 +165,11 @@ bool MainWindow::Create(HINSTANCE hInst, int nCmdShow) {
             int monW = work.right - work.left;
             int monH = work.bottom - work.top;
             if (m_settings.hasWindowPlacement) {
-                initW = std::max(500, std::min(monW, m_settings.winW));
-                initH = std::max(400, std::min(monH, m_settings.winH));
+                initW = (std::max)(500, (std::min)(monW, m_settings.winW));
+                initH = (std::max)(400, (std::min)(monH, m_settings.winH));
                 if (m_settings.winMonitorName == curMi.szDevice) {
-                    initX = std::max((int)work.left, std::min((int)work.right - initW, m_settings.winX));
-                    initY = std::max((int)work.top, std::min((int)work.bottom - initH, m_settings.winY));
+                    initX = (std::max)((int)work.left, (std::min)((int)work.right - initW, m_settings.winX));
+                    initY = (std::max)((int)work.top, (std::min)((int)work.bottom - initH, m_settings.winY));
                 } else {
                     initX = work.left + (monW - initW) / 2;
                     initY = work.top + (monH - initH) / 2;
@@ -284,10 +285,43 @@ void MainWindow::CmdToggleMinimap() {
     LayoutAll();
 }
 
+void MainWindow::ApplyLanguage() {
+    UiSetLanguage(m_settings.language);
+
+    // 툴바 툴팁
+    for (const auto& t : m_tips) {
+        TOOLINFOW ti = {};
+        ti.cbSize = sizeof(ti);
+        ti.uFlags = TTF_IDISHWND;
+        ti.hwnd = m_hwnd;
+        ti.uId = reinterpret_cast<UINT_PTR>(t.first);
+        ti.lpszText = const_cast<LPWSTR>(Tr(t.second));
+        SendMessageW(m_tooltip, TTM_UPDATETIPTEXTW, 0, reinterpret_cast<LPARAM>(&ti));
+    }
+
+    // 패널 제목 / 검색창 안내 문구 / 찾기 창
+    m_tocPanel.SetTitle(Tr(L"책갈피"));
+    m_refPanel.SetTitle(Tr(L"참고"));
+    m_memoPanel.SetTitle(Tr(L"메모"));
+    const wchar_t* cue = Tr(L"검색어 입력 후 Enter");
+    for (HWND e : { m_tocSearchEdit, m_refSearchEdit, m_memoSearchEdit }) {
+        if (e) SendMessageW(e, EM_SETCUEBANNER, FALSE, reinterpret_cast<LPARAM>(cue));
+    }
+    m_findDlg.RefreshTexts();
+
+    RegisterOnePeekFileAssociation();     // 탐색기에 표시되는 파일 형식 설명도 현재 언어로
+    UpdateWindowTitle();
+    RefreshTocList();
+    RefreshMemoList();
+    RedrawWindow(m_hwnd, nullptr, nullptr, RDW_INVALIDATE | RDW_ERASE | RDW_ALLCHILDREN);
+}
+
 void MainWindow::CmdOpenSettings() {
     SettingsDialog dlg;
+    const UiLang oldLang = m_settings.language;
     if (dlg.ShowModal(m_hwnd, m_hInst, m_settings)) {
         m_settings.Save(GetSettingsFilePath());
+        if (m_settings.language != oldLang) ApplyLanguage();
         ApplyTheme();
         LayoutAll();
         RefreshTocList();
@@ -298,27 +332,27 @@ void MainWindow::CmdOpenSettings() {
 
 void MainWindow::ShowFileMenu() {
     HMENU hMenu = CreatePopupMenu();
-    AppendMenuW(hMenu, MF_STRING, IDM_FILE_NEW, L"새 파일");
+    AppendMenuW(hMenu, MF_STRING, IDM_FILE_NEW, Tr(L"새 파일"));
 
     HMENU hRecent = CreatePopupMenu();
     if (m_settings.recentFiles.empty()) {
-        AppendMenuW(hRecent, MF_STRING | MF_GRAYED, 0, L"(최근 파일 없음)");
+        AppendMenuW(hRecent, MF_STRING | MF_GRAYED, 0, Tr(L"(최근 파일 없음)"));
     } else {
         for (size_t i = 0; i < m_settings.recentFiles.size() && i < 10; ++i) {
             std::wstring label = std::to_wstring(i + 1) + L". " + m_settings.recentFiles[i];
             AppendMenuW(hRecent, MF_STRING, IDM_RECENT_BASE + i, label.c_str());
         }
     }
-    AppendMenuW(hMenu, MF_POPUP, reinterpret_cast<UINT_PTR>(hRecent), L"최근 파일");
-    AppendMenuW(hMenu, MF_STRING, IDM_FILE_OPEN, L"열기");
-    AppendMenuW(hMenu, MF_STRING, IDM_FILE_REOPEN, L"다시 열기");
+    AppendMenuW(hMenu, MF_POPUP, reinterpret_cast<UINT_PTR>(hRecent), Tr(L"최근 파일"));
+    AppendMenuW(hMenu, MF_STRING, IDM_FILE_OPEN, Tr(L"열기"));
+    AppendMenuW(hMenu, MF_STRING, IDM_FILE_REOPEN, Tr(L"다시 열기"));
     AppendMenuW(hMenu, MF_SEPARATOR, 0, nullptr);
-    AppendMenuW(hMenu, MF_STRING, IDM_FILE_SAVE, L"저장");
-    AppendMenuW(hMenu, MF_STRING, IDM_FILE_SAVEAS, L"새 파일로 저장");
+    AppendMenuW(hMenu, MF_STRING, IDM_FILE_SAVE, Tr(L"저장"));
+    AppendMenuW(hMenu, MF_STRING, IDM_FILE_SAVEAS, Tr(L"새 파일로 저장"));
     AppendMenuW(hMenu, MF_SEPARATOR, 0, nullptr);
-    AppendMenuW(hMenu, MF_STRING, IDM_FILE_CLOSE, L"현재 탭 닫기\tCtrl+W");
-    AppendMenuW(hMenu, MF_STRING, IDM_FILE_CLOSEALL, L"모두 닫기");
-    AppendMenuW(hMenu, MF_STRING, IDM_FILE_EXIT, L"종료");
+    AppendMenuW(hMenu, MF_STRING, IDM_FILE_CLOSE, Tr(L"현재 탭 닫기\tCtrl+W"));
+    AppendMenuW(hMenu, MF_STRING, IDM_FILE_CLOSEALL, Tr(L"모두 닫기"));
+    AppendMenuW(hMenu, MF_STRING, IDM_FILE_EXIT, Tr(L"종료"));
 
     RECT rc = {};
     GetWindowRect(m_tbFile, &rc);
@@ -724,8 +758,8 @@ LRESULT MainWindow::HandleMessage(UINT msg, WPARAM wp, LPARAM lp) {
                 if (m_mainEditor) {
                     CHARRANGE cr = {};
                     SendMessageW(m_mainEditor, EM_EXGETSEL, 0, (LPARAM)&cr);
-                    long editMin = std::max(0L, std::min(doc.lastKnownSelMin, cr.cpMin) - 1);
-                    long editMax = std::max(doc.lastKnownSelMax, cr.cpMax) + 1;
+                    long editMin = (std::max)(0L, (std::min)(doc.lastKnownSelMin, cr.cpMin) - 1);
+                    long editMax = (std::max)(doc.lastKnownSelMax, cr.cpMax) + 1;
                     MarkDocDirtyRange(doc, editMin, editMax);
                     doc.lastKnownSelMin = cr.cpMin;
                     doc.lastKnownSelMax = cr.cpMax;

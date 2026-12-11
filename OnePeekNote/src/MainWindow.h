@@ -65,6 +65,7 @@ private:
     void DoAutoSave();
     void InvalidateMinimapCache();
     void OnDpiInit();
+    void ApplyLanguage();      // 언어 변경 후 이미 만들어진 창의 텍스트를 다시 설정
     void SyncMainScrollbar();
     void SyncRefScrollbar();
     void SyncTocScrollbar();
@@ -173,6 +174,7 @@ private:
     HWND m_tbTextColor = nullptr;
     HWND m_tbBackColor = nullptr;
     HWND m_tooltip = nullptr;
+    std::vector<std::pair<HWND, const wchar_t*>> m_tips;   // (툴바 컨트롤, 한국어 원문 툴팁)
 
     // Main document tab bar & editor
     CustomTabBar m_docTabBar;

@@ -6,6 +6,8 @@
 #include <commctrl.h>
 #include "MainWindow.h"
 #include "Theme.h"
+#include "ui/UiI18n.h"
+#include "Strings_en.h"
 
 #pragma comment(lib, "comctl32.lib")
 #pragma comment(lib, "comdlg32.lib")
@@ -24,6 +26,10 @@ int WINAPI wWinMain(HINSTANCE hInst, HINSTANCE, PWSTR, int nCmdShow) {
     SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_SYSTEM_AWARE);
     InitUiDpi();
 
+    // 번역표 등록 + 임시로 윈도우 언어 적용 (설정 파일을 읽은 뒤 MainWindow::Create 에서 최종 언어로 다시 설정)
+    RegisterAppTranslations();
+    UiSetLanguage(UiDetectSystemLanguage());
+
     INITCOMMONCONTROLSEX icc = { sizeof(icc), ICC_WIN95_CLASSES | ICC_BAR_CLASSES | ICC_STANDARD_CLASSES };
     InitCommonControlsEx(&icc);
 
@@ -33,7 +39,7 @@ int WINAPI wWinMain(HINSTANCE hInst, HINSTANCE, PWSTR, int nCmdShow) {
     // Load RichEdit 4.1 (MSFTEDIT_CLASS)
     HMODULE hRichEdit = LoadLibraryW(L"Msftedit.dll");
     if (!hRichEdit) {
-        MessageBoxW(nullptr, L"Msftedit.dll을 로드할 수 없습니다.", L"오류", MB_ICONERROR);
+        MessageBoxW(nullptr, Tr(L"Msftedit.dll을 로드할 수 없습니다."), Tr(L"오류"), MB_ICONERROR);
         return -1;
     }
 

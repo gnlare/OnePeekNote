@@ -69,8 +69,8 @@ void MainWindow::CmdNavigateBookmark(bool next) {
     int firstVis = (int)SendMessageW(m_mainEditor, EM_GETFIRSTVISIBLELINE, 0, 0);
     RECT rc = {};
     GetClientRect(m_mainEditor, &rc);
-    int defaultLineH = std::max(16, (int)std::lround(m_settings.defaultFontSize * m_dpi / 72.0 * 1.25));
-    int visLines = std::max(1, (int)((rc.bottom - rc.top) / defaultLineH));
+    int defaultLineH = (std::max)(16, (int)std::lround(m_settings.defaultFontSize * m_dpi / 72.0 * 1.25));
+    int visLines = (std::max)(1, (int)((rc.bottom - rc.top) / defaultLineH));
     int refLine = (caretLine >= firstVis && caretLine < firstVis + visLines) ? caretLine : firstVis;
 
     long refStart = (long)SendMessageW(m_mainEditor, EM_LINEINDEX, refLine, 0);
@@ -135,9 +135,9 @@ void MainWindow::PositionMemoEdit() {
     }
     int sbW = m_memoScroll.IsVisible() ? Sc(12) : 0;
     int ex = Sc(22);
-    int totalEditW = std::max(Sc(40), (int)(listRc.right - ex - sbW - Sc(4)));
+    int totalEditW = (std::max)(Sc(40), (int)(listRc.right - ex - sbW - Sc(4)));
     int ey = itemRc.top + Sc(25);
-    int eh = std::max(Sc(24), (int)(itemRc.bottom - ey - Sc(4)));
+    int eh = (std::max)(Sc(24), (int)(itemRc.bottom - ey - Sc(4)));
     MoveWindow(m_memoEdit, ex, ey, totalEditW, eh, TRUE);
     if (!IsWindowVisible(m_memoEdit) || m_loadedMemoEditDoc != m_activeDoc || m_loadedMemoEditIdx != m_activeMemoEditIdx) {
         SetWindowTextW(m_memoEdit, m_docs[m_activeDoc].memos[m_activeMemoEditIdx].content.c_str());
@@ -149,7 +149,7 @@ void MainWindow::PositionMemoEdit() {
     if (m_memoEditScroll.GetHwnd()) {
         int editSbW = m_memoEditScroll.IsVisible() ? Sc(12) : 0;
         if (editSbW > 0) {
-            MoveWindow(m_memoEdit, ex, ey, std::max(30, totalEditW - editSbW), eh, TRUE);
+            MoveWindow(m_memoEdit, ex, ey, (std::max)(30, totalEditW - editSbW), eh, TRUE);
             MoveWindow(m_memoEditScroll.GetHwnd(), ex + totalEditW - editSbW, ey, editSbW, eh, TRUE);
         }
     }
@@ -164,7 +164,7 @@ void MainWindow::SyncMemoEditScrollbar() {
     int firstVis = (int)SendMessageW(m_memoEdit, EM_GETFIRSTVISIBLELINE, 0, 0);
     RECT rc = {};
     GetClientRect(m_memoEdit, &rc);
-    int pageLines = std::max(1, (int)((rc.bottom - rc.top) / Sc(16)));
+    int pageLines = (std::max)(1, (int)((rc.bottom - rc.top) / Sc(16)));
     m_memoEditScroll.SetScrollInfo(totalLines, pageLines, firstVis);
 }
 
@@ -243,7 +243,7 @@ std::wstring MainWindow::SelectNearestWordAtCaret() {
     wchar_t buf[512] = {};
     *reinterpret_cast<WORD*>(buf) = 510;
     int lineLen = (int)SendMessageW(m_mainEditor, EM_GETLINE, lineIdx, (LPARAM)buf);
-    lineLen = std::max(0, std::min(lineLen, 510));
+    lineLen = (std::max)(0, (std::min)(lineLen, 510));
     while (lineLen > 0 && (buf[lineLen - 1] == L'\r' || buf[lineLen - 1] == L'\n')) --lineLen;
     if (lineLen == 0) return L"";
 
@@ -253,7 +253,7 @@ std::wstring MainWindow::SelectNearestWordAtCaret() {
                ch == L'"' || ch == L'\'';
     };
 
-    int col = std::max(0, std::min(lineLen - 1, (int)(cr.cpMin - lineStart)));
+    int col = (std::max)(0, (std::min)(lineLen - 1, (int)(cr.cpMin - lineStart)));
     if (isSep(buf[col])) {
         int left = col - 1, right = col + 1;
         while (left >= 0 || right < lineLen) {
@@ -279,18 +279,18 @@ void MainWindow::CmdAddMemo() {
     SyncAnchors(false);
 
     std::wstring word = SelectNearestWordAtCaret();
-    if (word.empty()) word = L"(메모)";
+    if (word.empty()) word = Tr(L"(메모)");
     CHARRANGE cr = {};
     SendMessageW(m_mainEditor, EM_EXGETSEL, 0, (LPARAM)&cr);
     const long wordCp = cr.cpMin;
-    const long wordEndCp = std::max(wordCp, (long)cr.cpMax);
+    const long wordEndCp = (std::max)(wordCp, (long)cr.cpMax);
     const long paraCp = ParagraphStartCp(wordCp);
     ITextDocument* tom = m_docs[m_activeDoc].tdoc;
 
     auto& memos = m_docs[m_activeDoc].memos;
     PushSideUndo();
     int targetIdx = -1;
-    const long paraNum = std::max(1L, ParagraphNumberAtCp(paraCp));
+    const long paraNum = (std::max)(1L, ParagraphNumberAtCp(paraCp));
     for (size_t i = 0; i < memos.size(); ++i) {
         if (memos[i].word == word && memos[i].cp == paraCp && memos[i].wordCp == wordCp) {
             targetIdx = (int)i;
@@ -360,10 +360,10 @@ void MainWindow::CmdAddTocHeading() {
         tocs.erase(it);
     } else {
         std::wstring heading = ParagraphTextAtCp(ps);
-        if (heading.empty()) heading = L"(빈 줄)";
+        if (heading.empty()) heading = Tr(L"(빈 줄)");
         TocEntry te;
         te.cp = ps;
-        te.paraNum = std::max(1L, ParagraphNumberAtCp(ps));
+        te.paraNum = (std::max)(1L, ParagraphNumberAtCp(ps));
         te.title = heading;
         te.anchor.Attach(doc.tdoc, ps);
         tocs.push_back(std::move(te));
@@ -378,13 +378,13 @@ void MainWindow::CmdAddTocHeading() {
 
 void MainWindow::ShowBookmarkMenu(const RECT& btnRect) {
     HMENU hMenu = CreatePopupMenu();
-    AppendMenuW(hMenu, MF_STRING, IDM_BM_EXPAND_ALL, L"모두 펼치기");
-    AppendMenuW(hMenu, MF_STRING, IDM_BM_COLLAPSE_ALL, L"모두 접기");
+    AppendMenuW(hMenu, MF_STRING, IDM_BM_EXPAND_ALL, Tr(L"모두 펼치기"));
+    AppendMenuW(hMenu, MF_STRING, IDM_BM_COLLAPSE_ALL, Tr(L"모두 접기"));
     AppendMenuW(hMenu, MF_SEPARATOR, 0, nullptr);
     AppendMenuW(hMenu, MF_STRING | (m_settings.bookmarkShowLineNum ? MF_CHECKED : 0),
-        IDM_BM_TOGGLE_LINENUM, L"행 번호 표시");
+        IDM_BM_TOGGLE_LINENUM, Tr(L"행 번호 표시"));
     AppendMenuW(hMenu, MF_STRING | (m_settings.bookmarkHighlightCurrent ? MF_CHECKED : 0),
-        IDM_BM_TOGGLE_HIGHLIGHT, L"현재 위치 강조");
+        IDM_BM_TOGGLE_HIGHLIGHT, Tr(L"현재 위치 강조"));
 
     int cmd = TrackPopupMenu(hMenu, TPM_RIGHTALIGN | TPM_TOPALIGN | TPM_RETURNCMD,
         btnRect.right, btnRect.bottom, 0, m_hwnd, nullptr);
@@ -416,15 +416,15 @@ void MainWindow::ShowBookmarkMenu(const RECT& btnRect) {
 
 void MainWindow::ShowMemoMenu(const RECT& btnRect) {
     HMENU hMenu = CreatePopupMenu();
-    AppendMenuW(hMenu, MF_STRING, IDM_MEMO_EXPAND_ALL, L"모두 펼치기");
-    AppendMenuW(hMenu, MF_STRING, IDM_MEMO_COLLAPSE_ALL, L"모두 접기");
+    AppendMenuW(hMenu, MF_STRING, IDM_MEMO_EXPAND_ALL, Tr(L"모두 펼치기"));
+    AppendMenuW(hMenu, MF_STRING, IDM_MEMO_COLLAPSE_ALL, Tr(L"모두 접기"));
     AppendMenuW(hMenu, MF_SEPARATOR, 0, nullptr);
     AppendMenuW(hMenu, MF_STRING | (m_settings.memoShowLineNum ? MF_CHECKED : 0),
-        IDM_MEMO_TOGGLE_LINENUM, L"행 번호 표시");
+        IDM_MEMO_TOGGLE_LINENUM, Tr(L"행 번호 표시"));
     AppendMenuW(hMenu, MF_STRING | (m_settings.memoSyncScroll ? MF_CHECKED : 0),
-        IDM_MEMO_TOGGLE_SYNCSCROLL, L"본문과 함께 스크롤");
+        IDM_MEMO_TOGGLE_SYNCSCROLL, Tr(L"본문과 함께 스크롤"));
     AppendMenuW(hMenu, MF_STRING | (m_settings.memoHighlightText ? MF_CHECKED : 0),
-        IDM_MEMO_TOGGLE_HIGHLIGHT, L"본문의 메모 강조");
+        IDM_MEMO_TOGGLE_HIGHLIGHT, Tr(L"본문의 메모 강조"));
 
     int cmd = TrackPopupMenu(hMenu, TPM_RIGHTALIGN | TPM_TOPALIGN | TPM_RETURNCMD,
         btnRect.right, btnRect.bottom, 0, m_hwnd, nullptr);
@@ -465,8 +465,8 @@ void MainWindow::SyncMemoScrollWithEditor() {
     int firstVis = (int)SendMessageW(m_mainEditor, EM_GETFIRSTVISIBLELINE, 0, 0);
     RECT edRc = {};
     GetClientRect(m_mainEditor, &edRc);
-    int lineH = std::max(14, (int)(m_settings.defaultFontSize * 1.6 * m_dpi / 96.0));
-    int pageLines = std::max(1, (int)((edRc.bottom - edRc.top) / lineH));
+    int lineH = (std::max)(14, (int)(m_settings.defaultFontSize * 1.6 * m_dpi / 96.0));
+    int pageLines = (std::max)(1, (int)((edRc.bottom - edRc.top) / lineH));
     long firstCp = (long)SendMessageW(m_mainEditor, EM_LINEINDEX, firstVis, 0);
     long lastCp = (long)SendMessageW(m_mainEditor, EM_LINEINDEX, firstVis + pageLines + 1, 0);
     if (lastCp < 0) lastCp = LONG_MAX;
@@ -511,7 +511,7 @@ void MainWindow::SyncTocScrollbar() {
     }
     RECT rc = {};
     GetClientRect(m_tocList, &rc);
-    int visH = std::max(1, (int)(rc.bottom - rc.top));
+    int visH = (std::max)(1, (int)(rc.bottom - rc.top));
     m_tocScroll.SetScrollInfo(totalH, visH, topPx);
 }
 
@@ -529,7 +529,7 @@ void MainWindow::SyncMemoScrollbar() {
     }
     RECT rc = {};
     GetClientRect(m_memoList, &rc);
-    int visH = std::max(1, (int)(rc.bottom - rc.top));
+    int visH = (std::max)(1, (int)(rc.bottom - rc.top));
     m_memoScroll.SetScrollInfo(totalH, visH, topPx);
 }
 
@@ -590,8 +590,8 @@ LRESULT CALLBACK MainWindow::TocListSubclassProc(HWND hwnd, UINT msg, WPARAM wp,
                     PtInRect(&itemRc, pt)) {
                     SendMessageW(hwnd, LB_SETCURSEL, idx, 0);
                     HMENU hMenu = CreatePopupMenu();
-                    AppendMenuW(hMenu, MF_STRING, IDM_TOC_DELETE, L"삭제");
-                    AppendMenuW(hMenu, MF_STRING, IDM_TOC_SELECT_RANGE, L"영역 선택");
+                    AppendMenuW(hMenu, MF_STRING, IDM_TOC_DELETE, Tr(L"삭제"));
+                    AppendMenuW(hMenu, MF_STRING, IDM_TOC_SELECT_RANGE, Tr(L"영역 선택"));
                     POINT spt = pt;
                     ClientToScreen(hwnd, &spt);
                     int cmd = TrackPopupMenu(hMenu, TPM_LEFTALIGN | TPM_TOPALIGN | TPM_RETURNCMD,
@@ -606,7 +606,7 @@ LRESULT CALLBACK MainWindow::TocListSubclassProc(HWND hwnd, UINT msg, WPARAM wp,
                             endChar = GetWindowTextLengthW(self->m_mainEditor);
                         }
                         if (startChar >= 0) {
-                            CHARRANGE cr = { startChar, std::max(startChar, endChar) };
+                            CHARRANGE cr = { startChar, (std::max)(startChar, endChar) };
                             SendMessageW(self->m_mainEditor, EM_EXSETSEL, 0, (LPARAM)&cr);
                             int startLine = (int)SendMessageW(self->m_mainEditor, EM_EXLINEFROMCHAR, 0, startChar);
                             int firstVis = (int)SendMessageW(self->m_mainEditor, EM_GETFIRSTVISIBLELINE, 0, 0);
@@ -635,7 +635,7 @@ LRESULT CALLBACK MainWindow::TocListSubclassProc(HWND hwnd, UINT msg, WPARAM wp,
         int step = (delta > 0) ? -1 : 1;
         int count = (int)SendMessageW(hwnd, LB_GETCOUNT, 0, 0);
         int top = (int)SendMessageW(hwnd, LB_GETTOPINDEX, 0, 0);
-        int newTop = std::max(0, std::min(std::max(0, count - 1), top + step));
+        int newTop = (std::max)(0, (std::min)((std::max)(0, count - 1), top + step));
         SendMessageW(hwnd, LB_SETTOPINDEX, newTop, 0);
         self->SyncTocScrollbar();
         return 0;
@@ -736,7 +736,7 @@ LRESULT CALLBACK MainWindow::MemoListSubclassProc(HWND hwnd, UINT msg, WPARAM wp
                 PtInRect(&itemRc, pt)) {
                 SendMessageW(hwnd, LB_SETCURSEL, idx, 0);
                 HMENU hMenu = CreatePopupMenu();
-                AppendMenuW(hMenu, MF_STRING, IDM_MEMO_DELETE, L"삭제");
+                AppendMenuW(hMenu, MF_STRING, IDM_MEMO_DELETE, Tr(L"삭제"));
                 POINT spt = pt;
                 ClientToScreen(hwnd, &spt);
                 int cmd = TrackPopupMenu(hMenu, TPM_LEFTALIGN | TPM_TOPALIGN | TPM_RETURNCMD,
@@ -769,7 +769,7 @@ LRESULT CALLBACK MainWindow::MemoListSubclassProc(HWND hwnd, UINT msg, WPARAM wp
         int step = (delta > 0) ? -1 : 1;
         int count = (int)SendMessageW(hwnd, LB_GETCOUNT, 0, 0);
         int top = (int)SendMessageW(hwnd, LB_GETTOPINDEX, 0, 0);
-        int newTop = std::max(0, std::min(std::max(0, count - 1), top + step));
+        int newTop = (std::max)(0, (std::min)((std::max)(0, count - 1), top + step));
         SendMessageW(hwnd, LB_SETTOPINDEX, newTop, 0);
         self->SyncMemoScrollbar();
         self->PositionMemoEdit();

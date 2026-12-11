@@ -140,19 +140,19 @@ void MainWindow::BindAnchors(DocumentData& d) {
     long len = TextLengthOf(d.edit);
 
     for (auto& e : d.tocEntries) {
-        long cp = std::max(0L, std::min(e.cp, len));
+        long cp = (std::max)(0L, (std::min)(e.cp, len));
         e.cp = ParaStartOf(tom, cp);
-        e.paraNum = std::max(1L, ParaNumberOf(tom, e.cp));
+        e.paraNum = (std::max)(1L, ParaNumberOf(tom, e.cp));
         e.anchor.Attach(tom, e.cp);
     }
     for (auto& m : d.memos) {
-        long cp = std::max(0L, std::min(m.cp, len));
+        long cp = (std::max)(0L, (std::min)(m.cp, len));
         m.cp = ParaStartOf(tom, cp);
-        m.paraNum = std::max(1L, ParaNumberOf(tom, m.cp));
+        m.paraNum = (std::max)(1L, ParaNumberOf(tom, m.cp));
         m.anchor.Attach(tom, m.cp);
 
-        m.wordCp = std::max(m.cp, std::min(m.wordCp, len));
-        long wEnd = std::min(len, m.wordCp + (long)m.word.size());
+        m.wordCp = (std::max)(m.cp, (std::min)(m.wordCp, len));
+        long wEnd = (std::min)(len, m.wordCp + (long)m.word.size());
         m.wordAnchor.Attach(tom, m.wordCp, wEnd);
     }
     d.hasDirtyRange = false;
@@ -173,14 +173,14 @@ void MainWindow::OnDpiInit() { m_dpi = UiDpi(); }
 
 void MainWindow::MarkDocDirtyRange(DocumentData& doc, long minCp, long maxCp) {
     if (minCp > maxCp) std::swap(minCp, maxCp);
-    minCp = std::max(0L, minCp);
+    minCp = (std::max)(0L, minCp);
     if (!doc.hasDirtyRange) {
         doc.hasDirtyRange = true;
         doc.dirtyMinCp = minCp;
         doc.dirtyMaxCp = maxCp;
     } else {
-        doc.dirtyMinCp = std::min(doc.dirtyMinCp, minCp);
-        doc.dirtyMaxCp = std::max(doc.dirtyMaxCp, maxCp);
+        doc.dirtyMinCp = (std::min)(doc.dirtyMinCp, minCp);
+        doc.dirtyMaxCp = (std::max)(doc.dirtyMaxCp, maxCp);
     }
 }
 
@@ -189,7 +189,7 @@ void MainWindow::ScheduleAnchorSync() {
     UINT delayMs = 400;
     if (m_activeDoc >= 0 && m_activeDoc < (int)m_docs.size()) {
         const auto& doc = m_docs[m_activeDoc];
-        size_t maxItems = std::max(doc.tocEntries.size(), doc.memos.size());
+        size_t maxItems = (std::max)(doc.tocEntries.size(), doc.memos.size());
         if (maxItems >= 200) {
             delayMs = 800;
         } else if (maxItems > 100) {
@@ -231,7 +231,7 @@ void MainWindow::SyncAnchors(bool refreshUi) {
         bool overlapsDirty = !checkDirtyOnly || (ps <= dMax && ParaEndOf(tom, ps) >= dMin);
         if (overlapsDirty) {
             newTitle = ParaTextOf(tom, ps);
-            if (newTitle.empty()) newTitle = L"(빈 줄)";
+            if (newTitle.empty()) newTitle = Tr(L"(빈 줄)");
             titleChanged = (newTitle != e.title);
         }
 
@@ -273,7 +273,7 @@ void MainWindow::SyncAnchors(bool refreshUi) {
             long ws = wc, we = wc;
             if (m.wordAnchor.GetRange(ws, we)) {
                 wc = ws;
-                long expectedEnd = std::min(TextLengthOf(doc.edit), ws + (long)m.word.size());
+                long expectedEnd = (std::min)(TextLengthOf(doc.edit), ws + (long)m.word.size());
                 if (we != expectedEnd) {
                     m.wordAnchor.Attach(tom, ws, expectedEnd);
                 }
@@ -411,7 +411,7 @@ void MainWindow::RefreshDocTabBar() {
 void MainWindow::JumpToCp(long cp, bool focusEditor) {
     if (!m_mainEditor) return;
     long len = TextLengthOf(m_mainEditor);
-    cp = std::max(0L, std::min(cp, len));
+    cp = (std::max)(0L, (std::min)(cp, len));
     int targetLine = (int)SendMessageW(m_mainEditor, EM_EXLINEFROMCHAR, 0, cp);
 
     if (focusEditor) SetFocus(m_mainEditor);

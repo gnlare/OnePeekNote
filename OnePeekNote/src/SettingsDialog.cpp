@@ -21,7 +21,9 @@ enum {
     IDC_SET_CHK_MEMO_HIGHLIGHT = 4018,
     IDC_SET_BTN_RESET = 4009,
     IDC_SET_BTN_SAVE = 4010,
-    IDC_SET_BTN_CANCEL = 4011
+    IDC_SET_BTN_CANCEL = 4011,
+    IDC_SET_BTN_LANG_KO = 4019,
+    IDC_SET_BTN_LANG_EN = 4020
 };
 
 // 논리 크기 (96dpi). 실제 값은 Sc() 로 변환한다.
@@ -33,9 +35,10 @@ static const int kFooterH = 52;
 bool SettingsDialog::ShowModal(HWND hParent, HINSTANCE, AppSettings& inOutSettings) {
     m_working = inOutSettings;
     m_activeTab = 0;
+    m_texts.clear();
     RebuildShortcutRows();
 
-    SetTitle(L"설정");
+    SetTitle(Tr(L"설정"));
     SetTheme(m_working.theme);
     SetContentSize(Sc(kLogicalW), Sc(kLogicalH));
     int r = RunModal(hParent);
@@ -48,6 +51,7 @@ bool SettingsDialog::ShowModal(HWND hParent, HINSTANCE, AppSettings& inOutSettin
         inOutSettings = m_working;
         return true;
     }
+    UiSetLanguage(inOutSettings.language);   // 취소: 미리보기로 바꿨던 언어를 되돌린다
     return false;
 }
 
@@ -55,7 +59,7 @@ void SettingsDialog::RebuildShortcutRows() {
     m_rows.clear();
     for (const auto& sc : m_working.shortcuts) {
         UiShortcutRow row;
-        row.name = sc.name;
+        row.name = TrDyn(sc.name);        // 단축키 이름은 한국어 원문으로 저장되어 있고, 표시할 때 번역한다
         row.key1 = sc.key1;
         row.key2 = sc.key2;
         m_rows.push_back(row);
@@ -63,6 +67,23 @@ void SettingsDialog::RebuildShortcutRows() {
 }
 
 bool SettingsDialog::IsPrimaryButton(int id) const { return id == IDC_SET_BTN_SAVE; }
+
+HWND SettingsDialog::Txt(HWND h, const wchar_t* ko) {
+    if (h) {
+        m_texts.emplace_back(h, ko);
+        SetWindowTextW(h, Tr(ko));
+    }
+    return h;
+}
+
+void SettingsDialog::ApplyTexts() {
+    for (const auto& t : m_texts) SetWindowTextW(t.first, Tr(t.second));
+    if (m_hwnd) SetWindowTextW(m_hwnd, Tr(L"설정"));
+    for (size_t i = 0; i < m_rows.size() && i < m_working.shortcuts.size(); ++i)
+        m_rows[i].name = TrDyn(m_working.shortcuts[i].name);
+    m_grid.Refresh();
+    if (m_hwnd) InvalidateRect(m_hwnd, nullptr, TRUE);
+}
 
 void SettingsDialog::RebuildContentBrush() {
     if (m_contentBrush) DeleteObject(m_contentBrush);
@@ -78,15 +99,15 @@ void SettingsDialog::OnCreateControls() {
     const int hdr = 0;   // 제목 표시줄은 OS 가 그리므로 클라이언트 원점이 곧 콘텐츠 원점
 
     // 왼쪽 세로 탭
-    m_btnTabGeneral   = AddButton(IDC_SET_TAB_GENERAL,   L"일반",       Sc(12), Sc(16), Sc(110), Sc(34));
-    m_btnTabShortcuts = AddButton(IDC_SET_TAB_SHORTCUTS, L"단축키",     Sc(12), Sc(56), Sc(110), Sc(34));
-    m_btnTabSidePanel = AddButton(IDC_SET_TAB_SIDEPANEL, L"사이드 패널", Sc(12), Sc(96), Sc(110), Sc(34));
+    m_btnTabGeneral   = Txt(AddButton(IDC_SET_TAB_GENERAL,   L"", Sc(12), Sc(16), Sc(110), Sc(34)), L"일반");
+    m_btnTabShortcuts = Txt(AddButton(IDC_SET_TAB_SHORTCUTS, L"", Sc(12), Sc(56), Sc(110), Sc(34)), L"단축키");
+    m_btnTabSidePanel = Txt(AddButton(IDC_SET_TAB_SIDEPANEL, L"", Sc(12), Sc(96), Sc(110), Sc(34)), L"사이드 패널");
 
-    auto label = [&](const wchar_t* text, int y) {
-        return AddChild(L"STATIC", text, 0, Sc(152), Sc(y), Sc(440), Sc(20), 0, FontBold());
+    auto label = [&](const wchar_t* ko, int y) {
+        return Txt(AddChild(L"STATIC", L"", 0, Sc(152), Sc(y), Sc(440), Sc(20), 0, FontBold()), ko);
     };
-    auto check = [&](const wchar_t* text, int id, int y, int w) {
-        return AddChild(L"BUTTON", text, BS_OWNERDRAW | WS_TABSTOP, Sc(152), Sc(y), Sc(w), Sc(22), id, FontNormal());
+    auto check = [&](const wchar_t* ko, int id, int y, int w) {
+        return Txt(AddChild(L"BUTTON", L"", BS_OWNERDRAW | WS_TABSTOP, Sc(152), Sc(y), Sc(w), Sc(22), id, FontNormal()), ko);
     };
 
     // --- 일반 ---
@@ -106,30 +127,35 @@ void SettingsDialog::OnCreateControls() {
     };
 
     m_lblSectionTheme = label(L"테마", 102);
-    m_radThemeSystem = AddChild(L"BUTTON", L"윈도우 기본", BS_AUTORADIOBUTTON | WS_GROUP | WS_TABSTOP,
-        Sc(152), Sc(138), Sc(115), Sc(22), IDC_SET_RAD_THEME_SYSTEM, FontNormal());
-    m_radThemeLight = AddChild(L"BUTTON", L"라이트", BS_AUTORADIOBUTTON,
-        Sc(277), Sc(138), Sc(90), Sc(22), IDC_SET_RAD_THEME_LIGHT, FontNormal());
-    m_radThemeDark = AddChild(L"BUTTON", L"다크", BS_AUTORADIOBUTTON,
-        Sc(377), Sc(138), Sc(90), Sc(22), IDC_SET_RAD_THEME_DARK, FontNormal());
+    m_radThemeSystem = Txt(AddChild(L"BUTTON", L"", BS_AUTORADIOBUTTON | WS_GROUP | WS_TABSTOP,
+        Sc(152), Sc(138), Sc(125), Sc(22), IDC_SET_RAD_THEME_SYSTEM, FontNormal()), L"윈도우 기본");
+    m_radThemeLight = Txt(AddChild(L"BUTTON", L"", BS_AUTORADIOBUTTON,
+        Sc(287), Sc(138), Sc(90), Sc(22), IDC_SET_RAD_THEME_LIGHT, FontNormal()), L"라이트");
+    m_radThemeDark = Txt(AddChild(L"BUTTON", L"", BS_AUTORADIOBUTTON,
+        Sc(387), Sc(138), Sc(90), Sc(22), IDC_SET_RAD_THEME_DARK, FontNormal()), L"다크");
     SendMessageW(m_radThemeSystem, BM_SETCHECK, m_working.theme == AppTheme::System ? BST_CHECKED : BST_UNCHECKED, 0);
     SendMessageW(m_radThemeLight,  BM_SETCHECK, m_working.theme == AppTheme::Light  ? BST_CHECKED : BST_UNCHECKED, 0);
     SendMessageW(m_radThemeDark,   BM_SETCHECK, m_working.theme == AppTheme::Dark   ? BST_CHECKED : BST_UNCHECKED, 0);
 
     m_lblSectionOther = label(L"기타", 184);
-    m_chkLineNumbers = check(L"줄 번호 표시", IDC_SET_CHK_LINENUM, 220, 160);
-    m_chkSaveSession = check(L"현재 세션 저장", IDC_SET_CHK_SAVESESSION, 248, 160);
+    m_chkLineNumbers = check(L"줄 번호 표시", IDC_SET_CHK_LINENUM, 220, 200);
+    m_chkSaveSession = check(L"현재 세션 저장", IDC_SET_CHK_SAVESESSION, 248, 200);
+
+    // 언어: 라디오 버튼처럼 하나만 선택되는 두 버튼 (표시 이름은 각 언어의 자국어 표기라 번역하지 않는다)
+    m_lblSectionLang = label(L"언어", 290);
+    m_btnLangKo = AddButton(IDC_SET_BTN_LANG_KO, L"한국어",  Sc(152), Sc(326), Sc(110), Sc(30));
+    m_btnLangEn = AddButton(IDC_SET_BTN_LANG_EN, L"English", Sc(272), Sc(326), Sc(110), Sc(30));
 
     // --- 사이드 패널 ---
     m_lblSectionBookmark = label(L"책갈피", 20);
-    m_chkBmLineNum   = check(L"줄 번호 표시",  IDC_SET_CHK_BM_LINENUM,   54, 180);
-    m_chkBmHighlight = check(L"현재 위치 강조",  IDC_SET_CHK_BM_HIGHLIGHT, 82, 180);
+    m_chkBmLineNum   = check(L"줄 번호 표시",  IDC_SET_CHK_BM_LINENUM,   54, 220);
+    m_chkBmHighlight = check(L"현재 위치 강조",  IDC_SET_CHK_BM_HIGHLIGHT, 82, 240);
     {   // 두 번째 섹션 제목은 y 가 달라서 직접 만든다
-        m_lblSectionMemo = AddChild(L"STATIC", L"메모", 0, Sc(152), Sc(128), Sc(440), Sc(20), 0, FontBold());
+        m_lblSectionMemo = Txt(AddChild(L"STATIC", L"", 0, Sc(152), Sc(128), Sc(440), Sc(20), 0, FontBold()), L"메모");
     }
-    m_chkMemoLineNum    = check(L"줄 번호 표시",     IDC_SET_CHK_MEMO_LINENUM,    162, 180);
-    m_chkMemoSyncScroll = check(L"본문과 함께 스크롤", IDC_SET_CHK_MEMO_SYNCSCROLL, 190, 200);
-    m_chkMemoHighlight  = check(L"본문의 메모 강조",   IDC_SET_CHK_MEMO_HIGHLIGHT,  218, 200);
+    m_chkMemoLineNum    = check(L"줄 번호 표시",     IDC_SET_CHK_MEMO_LINENUM,    162, 220);
+    m_chkMemoSyncScroll = check(L"본문과 함께 스크롤", IDC_SET_CHK_MEMO_SYNCSCROLL, 190, 240);
+    m_chkMemoHighlight  = check(L"본문의 메모 강조",   IDC_SET_CHK_MEMO_HIGHLIGHT,  218, 240);
 
     // --- 단축키 ---
     m_grid.Create(m_hwnd, Sc(148), Sc(16) + hdr, Sc(438) + Sc(12), Sc(352), FontNormal());
@@ -140,9 +166,9 @@ void SettingsDialog::OnCreateControls() {
     const int btnY = footerY + Sc(11);
     const int cancelX = Sc(kLogicalW) - Sc(16) - Sc(84);
     const int saveX = cancelX - Sc(8) - Sc(84);
-    m_btnReset = AddButton(IDC_SET_BTN_RESET,  L"초기화", Sc(16), btnY, Sc(84), Sc(30));
-    AddButton(IDC_SET_BTN_SAVE,   L"확인", saveX,   btnY, Sc(84), Sc(30));
-    AddButton(IDC_SET_BTN_CANCEL, L"취소", cancelX, btnY, Sc(84), Sc(30));
+    m_btnReset = Txt(AddButton(IDC_SET_BTN_RESET,  L"", Sc(16), btnY, Sc(84), Sc(30)), L"초기화");
+    Txt(AddButton(IDC_SET_BTN_SAVE,   L"", saveX,   btnY, Sc(84), Sc(30)), L"확인");
+    Txt(AddButton(IDC_SET_BTN_CANCEL, L"", cancelX, btnY, Sc(84), Sc(30)), L"취소");
 
     RebuildContentBrush();
     OnThemeChanged();
@@ -172,6 +198,9 @@ void SettingsDialog::SwitchTab(int tabIndex) {
     ShowWindow(m_lblSectionOther, showGen);
     ShowWindow(m_chkLineNumbers, showGen);
     ShowWindow(m_chkSaveSession, showGen);
+    ShowWindow(m_lblSectionLang, showGen);
+    ShowWindow(m_btnLangKo, showGen);
+    ShowWindow(m_btnLangEn, showGen);
 
     m_grid.SetVisible(tabIndex == 1);
     ShowWindow(m_btnReset, tabIndex == 1 ? SW_SHOW : SW_HIDE);
@@ -207,7 +236,7 @@ void SettingsDialog::OnPaintContent(HDC hdc, const RECT& content) {
     MoveToEx(hdc, 0, footerY, nullptr);        LineTo(hdc, content.right, footerY);
 
     auto hline = [&](int y) { MoveToEx(hdc, Sc(152), Sc(y), nullptr); LineTo(hdc, Sc(592), Sc(y)); };
-    if (m_activeTab == 0) { hline(43); hline(125); hline(207); }
+    if (m_activeTab == 0) { hline(43); hline(125); hline(207); hline(313); }
     else if (m_activeTab == 2) { hline(43); hline(151); }
 
     SelectObject(hdc, oldP);
@@ -242,6 +271,14 @@ bool SettingsDialog::OnMessage(UINT msg, WPARAM wp, LPARAM lp, LRESULT& result) 
         if (bool* flag = CheckFlagFor((int)dis->CtlID)) {
             HFONT of = (HFONT)SelectObject(dis->hDC, FontNormal());
             UiDrawCheckBox(dis, Theme(), *flag, Colors().bgEditor);
+            SelectObject(dis->hDC, of);
+            result = TRUE;
+            return true;
+        }
+        if (dis->CtlID == IDC_SET_BTN_LANG_KO || dis->CtlID == IDC_SET_BTN_LANG_EN) {
+            bool selected = (dis->CtlID == IDC_SET_BTN_LANG_KO) == (m_working.language == UiLang::Korean);
+            HFONT of = (HFONT)SelectObject(dis->hDC, selected ? FontBold() : FontNormal());
+            DrawFlatButtonBase(dis, Theme(), selected, false, false);
             SelectObject(dis->hDC, of);
             result = TRUE;
             return true;
@@ -291,6 +328,17 @@ bool SettingsDialog::OnMessage(UINT msg, WPARAM wp, LPARAM lp, LRESULT& result) 
             m_working.ResetShortcutsToDefault();
             RebuildShortcutRows();
             m_grid.SetRows(&m_rows);
+            return true;
+        }
+        if (id == IDC_SET_BTN_LANG_KO || id == IDC_SET_BTN_LANG_EN) {
+            UiLang lang = (id == IDC_SET_BTN_LANG_KO) ? UiLang::Korean : UiLang::English;
+            if (lang != m_working.language) {
+                m_working.language = lang;
+                UiSetLanguage(lang);             // 설정창도 바로 선택한 언어로 바뀐다 (취소하면 되돌림)
+                ApplyTexts();
+            }
+            InvalidateRect(m_btnLangKo, nullptr, FALSE);
+            InvalidateRect(m_btnLangEn, nullptr, FALSE);
             return true;
         }
         if (id == IDC_SET_BTN_SAVE)   { EndModal(IDOK); return true; }

@@ -8,6 +8,7 @@
 | `UiTheme.h` | DPI 스케일 `Sc()`, 라이트/다크/시스템 테마 색상표(`GetThemeColors`, 시스템 테마 조회 캐시), 플랫 버튼 그리기 |
 | `UiDialog.h/.cpp` | 모달 대화상자 기반 클래스 (윈도우 기본 제목 표시줄 + 플랫 본문, 더블버퍼, 모달 루프, 폰트/브러시 수명) |
 | `UiMessageBox.h/.cpp` | 플랫 메시지 박스 (`UiMessageBox()`) — `UiDialog` 사용 예제 겸용 |
+| `UiI18n.h/.cpp` | 한국어/영어 전환. 코드에는 한국어 원문을 쓰고 `Tr(L"...")` 로 감싼다. 번역표는 `UiRegisterTranslations()` 로 등록 |
 | `UiControls.h/.cpp` | 체크박스 그리기 (`UiDrawCheckBox`) |
 | `UiShortcutGrid.h/.cpp` | 단축키 편집 격자 (키 캡처, 중복 시 기존 칸 비움 + 빨간 표시, 스크롤바) |
 | `UiKeyChord.h/.cpp` | `KeyChord` 값 타입 + 표시 문자열 |
@@ -35,3 +36,8 @@ protected:
 - 모든 픽셀 값은 `Sc()` 를 거친다.
 - 시스템 테마가 바뀌면 `InvalidateThemeCache()` 를 호출한다 (`WM_SETTINGCHANGE`).
 - 앱 전용 개념(설정 구조체, 문서 등)이 필요해지면 이 폴더 안에 넣지 말고 상속/콜백으로 앱 쪽에서 주입한다.
+
+## 다국어
+- 화면에 보이는 문자열은 `Tr(L"한국어 원문")` (리터럴 전용, 포인터 캐시) 또는 `TrDyn(std::wstring)` (동적 문자열) 로 감싼다.
+- 영어 번역은 `UiTranslation{ 한국어, 영어 }` 표에 추가한다. 키는 소스의 원문과 글자 하나까지 같아야 한다 (`\n`, `\t` 포함). 번역이 없으면 원문이 그대로 보인다.
+- 한국어 모드에서 `Tr()` 는 원문 포인터를 그대로 돌려준다.

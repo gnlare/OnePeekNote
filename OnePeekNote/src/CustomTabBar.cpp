@@ -94,7 +94,7 @@ void CustomTabBar::RecalcLayout() {
         GetTextExtentPoint32W(hdc, title.c_str(), (int)title.size(), &sz);
 
         int w = padLeft + sz.cx + 10 + closeBtnSize + padRight;
-        w = std::max(minW, std::min(m_maxTabWidth, w));
+        w = (std::max)(minW, (std::min)(m_maxTabWidth, w));
 
         RECT tr = { x, Sc(3), x + w, h };
         m_tabRects.push_back(tr);
@@ -519,9 +519,9 @@ void CustomTabBar::BeginRename(int index) {
     m_renameIndex = index;
     const RECT& tr = m_tabRects[index];
     int ex = tr.left + Sc(6);
-    int ew = std::max(Sc(40), (int)(m_closeRects[index].left - ex - Sc(2)));
+    int ew = (std::max)(Sc(40), (int)(m_closeRects[index].left - ex - Sc(2)));
     int ey = tr.top + 3;
-    int eh = std::max(18, (int)(tr.bottom - tr.top - 6));
+    int eh = (std::max)(18, (int)(tr.bottom - tr.top - 6));
 
     m_renameEdit = CreateWindowExW(0, L"EDIT", m_tabs[index].title.c_str(),
         WS_CHILD | WS_VISIBLE | WS_BORDER | ES_AUTOHSCROLL,

@@ -14,6 +14,7 @@ public:
     void Hide();
     HWND GetHwnd() const { return m_hwnd; }
     void SetTheme(AppTheme theme);
+    void RefreshTexts();        // 언어가 바뀌었을 때 제목/라벨/버튼 텍스트 갱신
 
     std::function<void(const std::wstring&)> onFindNext;
     std::function<void(const std::wstring&, const std::wstring&)> onReplace;
@@ -29,6 +30,8 @@ private:
     HWND m_hwnd = nullptr;
     HWND m_editFind = nullptr;
     HWND m_editReplace = nullptr;
+    HWND m_lblFind = nullptr;
+    HWND m_lblReplace = nullptr;
     HWND m_btnFind = nullptr;
     HWND m_btnReplace = nullptr;
     HWND m_btnReplaceAll = nullptr;

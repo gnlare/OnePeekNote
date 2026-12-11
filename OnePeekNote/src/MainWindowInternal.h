@@ -1,4 +1,5 @@
 ﻿#pragma once
+#include "ui/UiI18n.h"
 // MainWindow 구현 파일들이 공유하는 내부 헤더 (외부에 노출하지 않는다)
 #include "MainWindow.h"
 #include "ui/UiMessageBox.h"
@@ -144,7 +145,7 @@ inline void AdaptRichEditDefaultTextColor(HWND hRe, AppTheme theme) {
         if ((cf.dwMask & CFM_COLOR) && ((cf.dwEffects & CFE_AUTOCOLOR) || cf.crTextColor == otherDefault)) {
             SendMessageW(hRe, EM_SETCHARFORMAT, SCF_SELECTION, (LPARAM)&upd);
         }
-        cp = std::max(cp + 1, runEnd);
+        cp = (std::max)(cp + 1, runEnd);
     }
 
     SendMessageW(hRe, EM_EXSETSEL, 0, (LPARAM)&oldSel);

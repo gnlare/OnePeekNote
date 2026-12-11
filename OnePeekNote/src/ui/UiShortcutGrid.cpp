@@ -1,4 +1,5 @@
-#include "UiShortcutGrid.h"
+﻿#include "UiShortcutGrid.h"
+#include "UiI18n.h"
 #include <windowsx.h>
 #include <algorithm>
 
@@ -183,8 +184,8 @@ void UiShortcutGrid::Paint(HDC hdc) {
 
             bool ed1 = ((int)i == m_editRow && m_editSlot == 0);
             bool ed2 = ((int)i == m_editRow && m_editSlot == 1);
-            drawBox(nameW, nameW + keyW - Sc(8), ed1 ? L"키 입력..." : KeyChordToString(row.key1), cf.red1, ed1);
-            drawBox(nameW + keyW, w - Sc(6), ed2 ? L"키 입력..." : KeyChordToString(row.key2), cf.red2, ed2);
+            drawBox(nameW, nameW + keyW - Sc(8), ed1 ? Tr(L"키 입력...") : KeyChordToString(row.key1), cf.red1, ed1);
+            drawBox(nameW + keyW, w - Sc(6), ed2 ? Tr(L"키 입력...") : KeyChordToString(row.key2), cf.red2, ed2);
         }
     }
 
